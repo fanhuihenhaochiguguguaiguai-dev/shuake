@@ -1,0 +1,236 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DstuNode } from '@/dstu';
+
+const { getContent, watch, fetchBacklinks, fetchOutgoing, viewProps } = vi.hoisted(() => ({
+  getContent: vi.fn(),
+  watch: vi.fn(() => () => {}),
+  fetchBacklinks: vi.fn(),
+  fetchOutgoing: vi.fn(),
+  viewProps: { current: null as null | {
+    data: { nodes: Array<{ id: string; title: string; degree: number; exists: boolean }> };
+    onOpenNode: (node: { id: string; title: string; degree: number; exists: boolean }) => void;
+  } },
+}));
+
+vi.mock('@/dstu', () => ({
+  dstu: { getContent, watch },
+}));
+
+vi.mock('../backlinksBackend', () => ({
+  fetchBacklinksFromBackend: fetchBacklinks,
+  fetchOutgoingLinksFromBackend: fetchOutgoing,
+}));
+
+// 懒加载的 ReactFlow 画布替换为轻量探针：记录 data、把节点渲染成按钮
+vi.mock('../graph/NotesLocalGraphView', () => ({
+  default: (props: NonNullable<typeof viewProps.current>) => {
+    viewProps.current = props;
+    return (
+      <div data-testid="graph-view">
+        {props.data.nodes.map((node) => (
+          <button key={node.id} type="button" onClick={() => props.onOpenNode(node)}>
+            {node.title}
+          </button>
+        ))}
+      </div>
+    );
+  },
+}));
+
+import { NotesGraphTab } from '../graph/NotesGraphTab';
+
+function node(overrides: Partial<DstuNode> = {}): DstuNode {
+  return {
+    id: 'note_center',
+    sourceId: 'note_center',
+    path: '/note_center',
+    name: '中心笔记',
+    type: 'note',
+    createdAt: 1,
+    updatedAt: 1,
+    ...overrides,
+  };
+}
+
+function backlinkRow(sourceId: string, sourceTitle: string) {
+  return { sourceId, sourceTitle, heading: null, alias: null, position: 0, sourceUpdatedAt: 'x' };
+}
+
+function outgoingRow(targetId: string | null, targetTitle: string) {
+  return {
+    targetId,
+    targetTitle,
+    heading: null,
+    alias: null,
+    position: 0,
+    linkType: 'wikilink',
+    resolved: targetId !== null,
+  };
+}
+
+describe('NotesGraphTab', () => {
+  beforeEach(() => {
+    getContent.mockReset();
+    fetchBacklinks.mockReset();
+    fetchOutgoing.mockReset();
+    watch.mockClear();
+    viewProps.current = null;
+    window.localStorage.clear();
+  });
+
+  it('builds the local graph from backend links and opens a note on node click', async () => {
+    fetchBacklinks.mockImplementation(async (noteId: string) => (
+      noteId === 'note_center' ? [backlinkRow('note_in', '入链笔记')] : []
+    ));
+    fetchOutgoing.mockImplementation(async (noteId: string) => (
+      noteId === 'note_center' ? [outgoingRow('note_out', '出链笔记')] : []
+    ));
+    const onOpenResource = vi.fn();
+    const outNote = node({ id: 'note_out', sourceId: 'note_out', path: '/note_out', name: '出链笔记' });
+
+    render(
+      <NotesGraphTab
+        open
+        activeResource={node()}
+        notes={[node(), outNote]}
+        onOpenResource={onOpenResource}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('graph-view')).toBeInTheDocument());
+    const ids = viewProps.current!.data.nodes.map((graphNode) => graphNode.id).sort();
+    expect(ids).toEqual(['note_center', 'note_in', 'note_out']);
+
+    fireEvent.click(screen.getByRole('button', { name: '出链笔记' }));
+    await waitFor(() => expect(onOpenResource).toHaveBeenCalledWith(outNote));
+    // 点中心节点不触发打开（已是当前笔记）
+    fireEvent.click(screen.getByRole('button', { name: '中心笔记' }));
+    expect(onOpenResource).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to client-side outgoing links when the backend is unavailable', async () => {
+    fetchBacklinks.mockRejectedValue(new Error('backend unavailable'));
+    fetchOutgoing.mockRejectedValue(new Error('backend unavailable'));
+    getContent.mockResolvedValue({ ok: true, value: '见 [[目标笔记]] 与 [[幽灵目标]]' });
+    const target = node({ id: 'note_target', sourceId: 'note_target', path: '/note_target', name: '目标笔记' });
+
+    render(
+      <NotesGraphTab
+        open
+        activeResource={node()}
+        notes={[node(), target]}
+        onOpenResource={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('graph-view')).toBeInTheDocument());
+    const titles = viewProps.current!.data.nodes.map((graphNode) => graphNode.title).sort();
+    expect(titles).toEqual(['中心笔记', '幽灵目标', '目标笔记']);
+    // 降级提示可见
+    expect(screen.getByRole('status')).toHaveTextContent('图谱服务不可用');
+  });
+
+  it('shows a hint when no note is active and renders nothing while closed', () => {
+    const { rerender } = render(
+      <NotesGraphTab open activeResource={null} notes={[]} onOpenResource={vi.fn()} />,
+    );
+    expect(screen.getByText('选择一篇笔记以查看图谱。')).toBeInTheDocument();
+
+    rerender(
+      <NotesGraphTab open={false} activeResource={node()} notes={[node()]} onOpenResource={vi.fn()} />,
+    );
+    expect(screen.queryByText('选择一篇笔记以查看图谱。')).toBeNull();
+    expect(fetchBacklinks).not.toHaveBeenCalled();
+  });
+
+  it('persists the depth toggle and refetches with the new depth', async () => {
+    fetchBacklinks.mockResolvedValue([]);
+    fetchOutgoing.mockImplementation(async (noteId: string) => (
+      noteId === 'note_center' ? [outgoingRow('note_out', '出链笔记')] : []
+    ));
+
+    render(
+      <NotesGraphTab
+        open
+        activeResource={node()}
+        notes={[node()]}
+        onOpenResource={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('graph-view')).toBeInTheDocument());
+    // 默认 2 度：会展开 1 度节点（第二次取邻居）
+    expect(fetchOutgoing).toHaveBeenCalledWith('note_out');
+
+    fetchOutgoing.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '1 度' }));
+    expect(window.localStorage.getItem('notes-local-graph:depth')).toBe('1');
+    await waitFor(() => expect(fetchOutgoing).toHaveBeenCalledWith('note_center'));
+    expect(fetchOutgoing).not.toHaveBeenCalledWith('note_out');
+  });
+
+  it('filters 1-hop vs 2-hop neighbors in client fallback mode and renders edge labels summary', async () => {
+    window.localStorage.setItem('notes-local-graph:depth', '2');
+    fetchBacklinks.mockRejectedValue(new Error('offline'));
+    fetchOutgoing.mockRejectedValue(new Error('offline'));
+
+    const center = node({ id: 'note_center', path: '/note_center', name: 'Center' });
+    const hop1 = node({ id: 'note_hop1', path: '/note_hop1', name: 'Hop1' });
+    const hop2 = node({ id: 'note_hop2', path: '/note_hop2', name: 'Hop2' });
+
+    getContent.mockImplementation(async (path: string) => {
+      if (path === '/note_center') return { ok: true, value: 'Links to [[Hop1]]' };
+      if (path === '/note_hop1') return { ok: true, value: 'Links to [[Hop2]]' };
+      return { ok: true, value: '' };
+    });
+
+    render(
+      <NotesGraphTab
+        open
+        activeResource={center}
+        notes={[center, hop1, hop2]}
+        onOpenResource={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('graph-view')).toBeInTheDocument());
+    expect(viewProps.current!.data.nodes.map((n) => n.title).sort()).toEqual(['Center', 'Hop1', 'Hop2']);
+    expect(screen.getByTestId('notes-graph-edges-summary')).toHaveTextContent('Center → Hop1');
+    expect(screen.getByTestId('notes-graph-edges-summary')).toHaveTextContent('Hop1 → Hop2');
+
+    fireEvent.click(screen.getByRole('button', { name: '1 度' }));
+    await waitFor(() =>
+      expect(viewProps.current!.data.nodes.map((n) => n.title).sort()).toEqual(['Center', 'Hop1']),
+    );
+  });
+
+  it('renders incoming edge direction accurately (source -> active) and shows cycle indicator when a cycle exists (S1-06)', async () => {
+    fetchBacklinks.mockImplementation(async (noteId: string) => {
+      if (noteId === 'note_cond') return [backlinkRow('note_bayes', 'S106_贝叶斯定理')];
+      if (noteId === 'note_bayes') return [backlinkRow('note_cond', 'S106_条件概率')];
+      return [];
+    });
+    fetchOutgoing.mockImplementation(async (noteId: string) => {
+      if (noteId === 'note_cond') return [outgoingRow('note_bayes', 'S106_贝叶斯定理')];
+      if (noteId === 'note_bayes') return [outgoingRow('note_cond', 'S106_条件概率')];
+      return [];
+    });
+
+    render(
+      <NotesGraphTab
+        open
+        activeResource={node({ id: 'note_cond', path: '/note_cond', name: 'S106_条件概率' })}
+        notes={[
+          node({ id: 'note_cond', path: '/note_cond', name: 'S106_条件概率' }),
+          node({ id: 'note_bayes', path: '/note_bayes', name: 'S106_贝叶斯定理' }),
+        ]}
+        onOpenResource={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('notes-graph-cycle-badge')).toBeInTheDocument());
+    expect(screen.getByTestId('notes-graph-cycle-badge')).toHaveTextContent('检测到引用环路');
+    expect(screen.getByTestId('notes-graph-edges-summary')).toHaveTextContent('S106_贝叶斯定理 → S106_条件概率');
+  });
+});

@@ -1,0 +1,169 @@
+/* 画布交互层增强样式（由 MindMapCanvas.tsx 引入） */
+
+/* stylelint-disable selector-class-pattern */
+
+/* --- 落点方向感知：up/down 布局的 sibling 插入线 --- */
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-before::before,
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-after::after {
+  inset: -4px auto;
+  width: 3px;
+  height: auto;
+}
+
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-before::before {
+  left: -5px;
+}
+
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-after::after {
+  right: -5px;
+}
+
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-before::after,
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-after::before {
+  inset: -7px auto auto;
+}
+
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-before::after {
+  left: -7.5px;
+}
+
+.mindmap-container .react-flow__node.mm-drop-sibling--horizontal.mm-drop-sibling-after::before {
+  right: -7.5px;
+}
+
+/* --- 拖拽 ghost 插槽指示线 --- */
+.mm-drop-insert-line {
+  position: absolute;
+  background: var(--mm-primary);
+  border-radius: 2px;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--mm-primary) 45%, transparent);
+  pointer-events: none;
+  z-index: 15;
+  animation: mm-drop-insert-pulse 1s ease-in-out infinite;
+}
+
+.mm-drop-insert-line--child-link {
+  background:
+    repeating-linear-gradient(
+      to right,
+      var(--mm-primary) 0 5px,
+      transparent 5px 9px
+    );
+  box-shadow: none;
+  animation: none;
+}
+
+.mm-drop-insert-line--child-link.mm-drop-insert-line--v {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      var(--mm-primary) 0 5px,
+      transparent 5px 9px
+    );
+}
+
+@keyframes mm-drop-insert-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* --- 焦点节点 → 根的祖先链树边高亮 --- */
+.mindmap-container .react-flow__edge.mm-edge-ancestor-path .react-flow__edge-path {
+  stroke: var(--mm-edge-active, var(--mm-primary));
+  stroke-width: 2.25px;
+  opacity: 1;
+  transition:
+    stroke 0.15s ease,
+    stroke-width 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.mindmap-container .react-flow__edge.mm-edge-hover-path {
+  --mm-hover-stroke: color-mix(in srgb, var(--mm-edge-active, var(--mm-primary)) 65%, var(--mm-edge));
+  --mm-hover-stroke-width: 1.95px;
+  --mm-hover-opacity: 0.96;
+}
+
+.mindmap-container .react-flow__edge.mm-edge-hover-path .react-flow__edge-path {
+  transition:
+    stroke 0.15s ease,
+    stroke-width 0.15s ease,
+    opacity 0.15s ease;
+}
+
+/* --- 多选拖拽数量角标（阴影锚定 --shadow-base，移除 --foreground 回退） --- */
+.mm-canvas-drag-count-badge {
+  position: absolute;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--mm-primary);
+  color: hsl(var(--primary-foreground));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 2px 6px hsl(var(--shadow-base) / 25%);
+  pointer-events: none;
+  z-index: 1001;
+  transform: translate(-50%, -50%);
+}
+
+.dark .mm-canvas-drag-count-badge,
+:root.dark .mm-canvas-drag-count-badge {
+  box-shadow: 0 2px 8px hsl(var(--shadow-base) / 42%);
+}
+
+/* --- 关联线模式：源节点 → 指针的跟手虚线预览 --- */
+.mm-association-preview-line {
+  stroke: var(--mm-primary);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+  fill: none;
+  opacity: 0.85;
+  pointer-events: none;
+  animation: mm-association-dash 0.6s linear infinite;
+}
+
+@keyframes mm-association-dash {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+/* --- Spotlight 分支演示模式淡化 --- */
+.mindmap-container .react-flow__node.mm-spotlight-dimmed {
+  opacity: 0.2;
+  filter: saturate(0.4);
+  transition:
+    opacity 0.24s ease,
+    filter 0.24s ease;
+}
+
+.mindmap-container .react-flow__edge.mm-spotlight-dimmed {
+  opacity: 0.16;
+  transition: opacity 0.24s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-drop-insert-line,
+  .mm-association-preview-line {
+    animation: none;
+  }
+
+  .mindmap-container .react-flow__edge.mm-edge-ancestor-path .react-flow__edge-path,
+  .mindmap-container .react-flow__edge.mm-edge-hover-path .react-flow__edge-path,
+  .mindmap-container .react-flow__node.mm-spotlight-dimmed,
+  .mindmap-container .react-flow__edge.mm-spotlight-dimmed {
+    transition: none;
+  }
+}
+
+/* stylelint-enable selector-class-pattern */

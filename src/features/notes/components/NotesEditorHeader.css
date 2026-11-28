@@ -1,0 +1,488 @@
+/* NotesEditorHeader — 文档头统计详情与保存状态动效
+ * 依赖 tokens：--notes-radius-popup / --notes-popover-shadow / --dropdown-ease
+ * （定义于 src/styles/notes-typography.css），未定义时走 fallback。 */
+
+.notes-document-header {
+  min-width: 0;
+  max-width: 100%;
+  container-type: inline-size;
+  container-name: notes-doc-header;
+}
+
+.notes-document-title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--notes-font-family, inherit);
+  font-size: var(--notes-doc-title-size, 32px);
+  font-weight: var(--notes-doc-title-weight, 650);
+  line-height: var(--notes-doc-title-lh, 1.25);
+  letter-spacing: -0.01em;
+}
+
+@container (max-width: 560px) {
+  .notes-document-title {
+    font-size: 28px;
+  }
+
+  .notes-document-breadcrumbs {
+    margin-inline-start: 0;
+    gap: 1px;
+  }
+
+  .notes-document-breadcrumbs .notes-breadcrumb-label {
+    max-width: 120px;
+  }
+
+  .notes-document-affordances {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 28px;
+    margin-inline-start: 0;
+  }
+}
+
+@container (max-width: 480px) {
+  .notes-document-title {
+    font-size: 26px;
+  }
+}
+
+@container (max-width: 460px) {
+  .notes-document-title {
+    font-size: 24px;
+  }
+
+  .notes-document-breadcrumbs .notes-breadcrumb-label {
+    max-width: 96px;
+  }
+
+  .notes-document-affordance {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+}
+
+.notes-doc-stats {
+  position: relative;
+}
+
+.notes-doc-stats-trigger {
+  cursor: default;
+  border-radius: var(--notes-radius-control, 5px);
+  transition: color var(--notes-hover-transition, 120ms ease);
+}
+
+.notes-doc-stats:hover .notes-doc-stats-trigger,
+.notes-doc-stats:focus-within .notes-doc-stats-trigger {
+  color: hsl(var(--foreground) / 85%);
+}
+
+/* 触屏：触发器文本仅 ~15px 高，伪元素撑出 ≥44px 命中区
+ * （tabIndex=0，点按聚焦经 :focus-within 展开统计详情） */
+@media (pointer: coarse) {
+  .notes-doc-stats-trigger {
+    position: relative;
+  }
+
+  .notes-doc-stats-trigger::after {
+    content: '';
+    position: absolute;
+    inset: -15px -3px;
+  }
+}
+
+.notes-doc-stats-detail {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 168px;
+  max-width: calc(100cqi - 16px);
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-popup, 12px);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--notes-popover-shadow, 0 8px 24px hsl(var(--shadow-base) / 14%));
+  opacity: 0;
+  transform: translateY(-2px) scale(0.98);
+  transform-origin: top right;
+  pointer-events: none;
+  transition:
+    opacity 150ms var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 150ms var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.notes-doc-stats:hover .notes-doc-stats-detail,
+.notes-doc-stats:focus-within .notes-doc-stats-detail {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.notes-doc-stats-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 22px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.notes-doc-stats-row dt {
+  color: hsl(var(--muted-foreground));
+}
+
+.notes-doc-stats-row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 90%);
+}
+
+/* 保存状态：saved 对勾淡入（200ms），saving 呼吸点复用
+ * CrepeEditor.css 的 .notes-save-status-dot[data-status="saving"]。 */
+.notes-save-status-check {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: hsl(var(--success));
+  animation: notes-save-check-in 200ms var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.notes-save-status-warn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: hsl(var(--destructive) / 85%);
+  animation: notes-save-fade-in 150ms var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes notes-save-check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes notes-save-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ── Notion / Obsidian 式路径面包屑 ─────────────────────────────── */
+.notes-document-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: -5px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: hsl(var(--muted-foreground));
+  user-select: none;
+}
+
+.notes-breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 5px;
+  border: 1px solid transparent;
+  border-radius: var(--notes-radius-control, 5px);
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition, 120ms ease),
+    border-color var(--notes-hover-transition, 120ms ease),
+    color var(--notes-hover-transition, 120ms ease);
+}
+
+.notes-breadcrumb-item:hover {
+  background: var(--interactive-hover, hsl(var(--muted)));
+  border-color: var(--notes-hairline, hsl(var(--border) / 50%));
+  color: hsl(var(--foreground));
+}
+
+.notes-breadcrumb-item:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-breadcrumb-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 5px;
+  border: 1px solid transparent;
+  border-radius: var(--notes-radius-control, 5px);
+  color: hsl(var(--muted-foreground));
+  cursor: default;
+}
+
+.notes-breadcrumb-ellipsis {
+  padding-inline: 6px;
+  line-height: 1.2;
+}
+
+.notes-breadcrumb-popover {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-popup, 12px);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--notes-popover-shadow, 0 8px 24px hsl(var(--shadow-base) / 14%));
+}
+
+.notes-breadcrumb-popover-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--notes-radius-control, 5px);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition, 120ms ease),
+    color var(--notes-hover-transition, 120ms ease);
+}
+
+.notes-breadcrumb-popover-item:hover {
+  background: var(--interactive-hover, hsl(var(--muted)));
+}
+
+.notes-breadcrumb-popover-item:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.notes-breadcrumb-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 5px;
+  border-radius: var(--notes-radius-control, 5px);
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+.notes-breadcrumb-sep {
+  flex-shrink: 0;
+  color: hsl(var(--muted-foreground) / 45%);
+}
+
+.notes-breadcrumb-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .notes-breadcrumb-item {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 8px;
+  }
+
+  .notes-breadcrumb-popover-item {
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-doc-stats-detail {
+    transition: none;
+    transform: none;
+  }
+
+  .notes-doc-stats:hover .notes-doc-stats-detail,
+  .notes-doc-stats:focus-within .notes-doc-stats-detail {
+    transform: none;
+  }
+
+  .notes-save-status-check,
+  .notes-save-status-warn {
+    animation: none;
+  }
+
+  .notes-breadcrumb-item,
+  .notes-breadcrumb-popover-item,
+  .notes-document-affordances,
+  .notes-document-affordance,
+  .notes-document-icon,
+  .notes-icon-option {
+    transition: none;
+  }
+}
+
+/* ── Notion 式页面操作行（添加图标 / 添加标签）──────────────────────
+ * 不占视觉：平时透明，悬停标题区或键盘聚焦其中按钮时淡入；
+ * 触屏没有 hover，常显但保持弱化。压缩占位高度减少标题上方空白，显隐不引起正文跳动。 */
+.notes-document-affordances {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  margin: 0 0 2px -6px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.notes-document-header:hover .notes-document-affordances,
+.notes-document-header:focus-within .notes-document-affordances,
+.notes-document-affordances:focus-within,
+.notes-document-affordances:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+/* 触屏没有 hover：平时不占视觉（与 Notion 移动端一致），编辑标题或操作其中按钮时才出现 */
+@media (hover: none), (pointer: coarse) {
+  .notes-document-affordances {
+    height: 0;
+    margin-bottom: 0;
+    overflow: hidden;
+    transition: none;
+  }
+
+  .notes-document-header:focus-within .notes-document-affordances,
+  .notes-document-affordances:has([aria-expanded='true']) {
+    height: 44px;
+    margin-bottom: 6px;
+    opacity: 1;
+    overflow: visible;
+  }
+}
+
+.notes-document-affordance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--notes-radius-control, 5px);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  color: hsl(var(--muted-foreground) / 80%);
+  background: transparent;
+  transition: background-color var(--notes-hover-transition, 120ms ease), color var(--notes-hover-transition, 120ms ease);
+}
+
+.notes-document-affordance:hover,
+.notes-document-affordance[aria-expanded='true'] {
+  background: var(--interactive-hover, hsl(var(--muted)));
+  color: hsl(var(--foreground));
+}
+
+.notes-document-affordance:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .notes-document-affordance {
+    min-height: 44px;
+  }
+}
+
+.notes-document-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 4px -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 72px;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.notes-document-icon:hover:not(:disabled) {
+  background: var(--interactive-hover, hsl(var(--muted)));
+}
+
+.notes-document-icon:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@container (max-width: 480px) {
+  .notes-document-icon {
+    font-size: 56px;
+  }
+}
+
+@container (max-width: 460px) {
+  .notes-document-icon {
+    font-size: 48px;
+    margin-inline-start: 0;
+  }
+}
+
+/* 顶栏保存状态：未保存时的小圆点 */
+.notes-save-indicator-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: hsl(var(--warning));
+}
+
+/* 页面图标网格：Notion 式 emoji 面板 */
+.notes-icon-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  font-size: 20px;
+  line-height: 1;
+  transition: background-color var(--notes-hover-transition, 120ms ease);
+}
+
+.notes-icon-option:hover,
+.notes-icon-option[aria-pressed='true'] {
+  background: hsl(var(--foreground) / 7%);
+}
+
+.notes-icon-option:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-icon-option[aria-disabled='true'] {
+  cursor: wait;
+  opacity: 0.6;
+}

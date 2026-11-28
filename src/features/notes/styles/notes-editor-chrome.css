@@ -1,0 +1,580 @@
+/**
+ * 笔记编辑器 chrome（NotesCrepeEditor 宿主层）样式：
+ * - 模板库已改为对话框（见 components/NotesTemplatePanel.css）
+ * - 焦点模式沉浸过渡（chrome 淡出淡入，保持所选排版）
+ *
+ * 颜色一律走 hsl(var(--token))；动效 150/200ms + var(--dropdown-ease)；
+ * 按压反馈 var(--m-press-dur)。reduced-motion 统一降级。
+ */
+
+/* ── 焦点模式沉浸过渡 ─────────────────────────────────────── */
+
+/* chrome 淡出：data-focus-mode 仍为 false（display 未被宿主样式收走），
+   仅透明度过渡；200ms 后组件层把 data-focus-mode 切为 true 真正隐藏 */
+.notes-crepe-shell .notes-editor-header-section,
+.notes-crepe-shell .notes-document-breadcrumbs,
+.notes-crepe-shell .notes-document-breadcrumbs-row {
+  transition: opacity 200ms var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.notes-crepe-shell[data-focus-chrome='exiting'] .notes-editor-header-section,
+.notes-crepe-shell[data-focus-chrome='exiting'] .notes-document-breadcrumbs,
+.notes-crepe-shell[data-focus-chrome='exiting'] .notes-document-breadcrumbs-row {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* chrome 淡入：退出焦点模式后 display 立即恢复，播放一次 200ms 下落淡入 */
+.notes-crepe-shell[data-focus-chrome='restoring'] .notes-editor-header-section,
+.notes-crepe-shell[data-focus-chrome='restoring'] .notes-document-breadcrumbs,
+.notes-crepe-shell[data-focus-chrome='restoring'] .notes-document-breadcrumbs-row {
+  animation: notes-focus-chrome-in 200ms var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes notes-focus-chrome-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* All presets keep their column in focus mode. Animating max-width rewraps
+   paragraphs and moves the caret/scroll anchor. */
+.notes-crepe-shell .notes-editor-content {
+  max-width: var(--notes-content-max-w, 816px);
+}
+
+.notes-crepe-shell[data-focus-mode='true'] .notes-editor-content {
+  max-width: var(--notes-content-max-w, 816px);
+}
+
+/* 焦点模式真正隐藏头部（上方注释所述"组件层切 data-focus-mode=true 收走"）。
+   本规则属组件级（作用于 NotesCrepeEditor 渲染的元素），必须随组件全路径加载——
+   曾误放在 workbench 懒加载 CSS 里，导致 Learning Hub 路径下焦点模式头部不隐藏。 */
+.notes-crepe-shell[data-focus-mode='true'] .notes-editor-header-section,
+.notes-crepe-shell[data-focus-mode='true'] .notes-editor-header,
+.notes-crepe-shell[data-focus-mode='true'] .notes-document-breadcrumbs,
+.notes-crepe-shell[data-focus-mode='true'] .notes-document-breadcrumbs-row {
+  display: none;
+}
+
+/* 焦点模式退出按钮（NotesCrepeEditor 渲染，全路径需定位）。
+   玻璃模糊走 workbench 材质 token（禁止自写 blur；LHB 等无 token 路径回落 none） */
+.notes-focus-exit {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 24;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background) / 88%);
+  color: hsl(var(--muted-foreground));
+  backdrop-filter: var(--wb-glass-blur, none);
+}
+
+/* Actual 44px box keeps the exit button's target within its allocated space. */
+@media (width <= 767.98px), (pointer: coarse) {
+  .notes-focus-exit {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-template-card {
+    transition: none;
+  }
+
+  .notes-template-card:active:not(:disabled) {
+    scale: 1;
+  }
+
+  .notes-crepe-shell .notes-editor-header-section,
+  .notes-crepe-shell .notes-document-breadcrumbs,
+  .notes-crepe-shell .notes-document-breadcrumbs-row,
+  .notes-crepe-shell .notes-editor-content {
+    transition: none;
+  }
+
+  .notes-crepe-shell[data-focus-chrome='restoring'] .notes-editor-header-section,
+  .notes-crepe-shell[data-focus-chrome='restoring'] .notes-document-breadcrumbs,
+  .notes-crepe-shell[data-focus-chrome='restoring'] .notes-document-breadcrumbs-row {
+    animation: none;
+  }
+}
+
+/* 页面级动作只在带文字的菜单中呈现，与正文格式分层。 */
+:is(.notes-crepe-shell, .notes-tab-actions-slot) .notes-chrome-text-button {
+  width: auto;
+  height: 28px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.notes-editor-toolbar .notes-editor-format-trigger {
+  width: auto;
+  gap: 5px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.notes-action-group-label {
+  padding: 8px 10px 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.notes-action-group-label:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid hsl(var(--border) / 60%);
+}
+
+.notes-page-actions button {
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.notes-page-actions button svg {
+  flex-shrink: 0;
+}
+
+.notes-page-actions button span {
+  font-size: 13px;
+}
+
+.notes-page-actions kbd {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: 10px;
+  color: hsl(var(--muted-foreground));
+}
+
+@media (width <= 767.98px), (pointer: coarse) {
+  .notes-page-actions button,
+  :is(.notes-crepe-shell, .notes-tab-actions-slot) .notes-chrome-text-button {
+    min-height: 44px;
+  }
+}
+
+.notes-editor-header-section[data-mobile-hosted='true'] {
+  min-height: 0;
+  border-bottom: 0;
+}
+
+.notes-editor-header-section[data-mobile-hosted='true']:empty {
+  display: none;
+}
+
+@media (width <= 767px) {
+  .notes-document-header {
+    padding-top: 12px;
+  }
+}
+
+/* 宿主状态横幅（刷新失败 / 草稿恢复 / AI 恢复）：轻量极细底线与淡墨底，弱化警报噪音 */
+.notes-banner {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--notes-hairline, hsl(var(--border) / 50%));
+  background: var(--notes-surface-subtle, hsl(var(--muted) / 35%));
+  font-size: 12px;
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+}
+
+.notes-banner[data-tone='warning'] {
+  background: hsl(var(--warning) / 6%);
+  color: hsl(var(--foreground) / 85%);
+}
+
+.notes-banner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding-block: 5px;
+}
+
+/* AI 审阅面板的范围 / 落点下拉：与周边 ghost 按钮同尺度，不用浏览器默认外观 */
+.notes-ai-diff-select {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 12px;
+}
+
+.notes-ai-diff-select:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-ai-diff-select:disabled {
+  opacity: 0.6;
+}
+
+/* 学习中心单顶栏：笔记页面级动作（保存状态/阅读/页面▾）并入标签栏右端，
+   对齐 Notion 的单一 topbar；无活动笔记时操作位为空，不占宽度。 */
+.notes-tab-actions-slot:empty {
+  display: none;
+}
+
+.notes-tab-actions-slot {
+  margin-left: auto;
+  height: 100%;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+/* 页面 ▾ 菜单顶部排版区（Notion 同款）：字体三卡 + 小字号/全宽开关 */
+.notes-layout-options {
+  padding: 6px 6px 4px;
+  border-bottom: 1px solid hsl(var(--border) / 60%);
+  margin-bottom: 2px;
+}
+
+.notes-page-actions .notes-layout-fonts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.notes-page-actions .notes-layout-font {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  min-height: 0;
+  padding: 6px 0 5px;
+  border-radius: 6px;
+  color: hsl(var(--muted-foreground));
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.notes-page-actions .notes-layout-font:hover:not(:disabled) {
+  background: var(--interactive-hover, hsl(var(--muted)));
+}
+
+.notes-page-actions .notes-layout-font[aria-checked='true'] {
+  color: hsl(var(--primary));
+}
+
+.notes-layout-font-sample {
+  font-size: 22px;
+  line-height: 1.15;
+  color: hsl(var(--foreground));
+}
+
+.notes-layout-font[aria-checked='true'] .notes-layout-font-sample {
+  color: hsl(var(--primary));
+}
+
+.notes-page-actions .notes-layout-font-label {
+  font-size: 11px;
+}
+
+/* stylelint-disable selector-class-pattern */
+.notes-layout-font--default {
+  font-family: var(--font-family);
+}
+
+.notes-layout-font--serif {
+  font-family: 'Iowan Old Style', Charter, Georgia, 'Songti SC', ui-serif, serif;
+}
+
+.notes-layout-font--mono {
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+/* stylelint-enable selector-class-pattern */
+
+.notes-page-actions .notes-layout-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: hsl(var(--foreground));
+}
+
+.notes-page-actions .notes-layout-toggle:hover:not(:disabled) {
+  background: var(--interactive-hover, hsl(var(--muted)));
+}
+
+.notes-layout-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 26px;
+  height: 14px;
+  border-radius: 999px;
+  background: hsl(var(--muted-foreground) / 35%);
+  transition: background-color 150ms ease;
+}
+
+.notes-layout-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: hsl(var(--background));
+  box-shadow: 0 1px 2px hsl(var(--shadow-base, 0 0% 0%) / 20%);
+  transition: transform 150ms var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.notes-layout-toggle[aria-checked='true'] .notes-layout-switch {
+  background: hsl(var(--primary));
+}
+
+.notes-layout-toggle[aria-checked='true'] .notes-layout-switch::after {
+  transform: translateX(12px);
+}
+
+.notes-layout-options button:disabled {
+  opacity: 0.5;
+}
+
+@media (width <= 767.98px), (pointer: coarse) {
+  .notes-page-actions .notes-layout-toggle {
+    min-height: 44px;
+  }
+
+  .notes-page-actions .notes-layout-font {
+    min-height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-layout-switch,
+  .notes-layout-switch::after {
+    transition: none;
+  }
+}
+
+/* ── 宿主顶栏操作位：窄宽度自适应（Notion 顶栏同款：空间不够先收文字，绝不挤压图标） ──
+   容器为宿主标签栏/面板工具栏本身（.notes-tabbar-host），不看窗口宽度：
+   桌面窗口里的窄分栏、右侧栏同样生效。 */
+.notes-crepe-shell {
+  container: notes-shell / inline-size;
+
+  /* 随编辑器容器宽度自适应块手柄留白：中窄窗收紧释放正文宽，宽窗保持充足拖块空间 */
+  --notes-gutter: clamp(24px, 6cqi, 56px);
+}
+
+.notes-tabbar-host,
+.notes-titlebar-tabs {
+  container: notes-tabbar / inline-size;
+}
+
+.notes-tab-actions-slot {
+  min-width: 0;
+}
+
+.notes-tab-actions-slot > * {
+  flex-shrink: 0;
+}
+
+.notes-editor-chrome-row {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.notes-editor-chrome-row > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.notes-chrome-compact-icon {
+  display: none;
+}
+
+/* ── 标签栏 / 伴读侧板操作位：把顶栏绝大部分空间让给标签页与文档标题 ──
+   页面动作统一收成紧凑图标（悬停 title / aria-label 完整）；
+   保存状态在平稳「已保存」时退隐，字数/阅读时长转入「页面」菜单底部（Notion 同款）；
+   未保存/保存中/刚自动保存只留极简图标，失败/冲突保留完整告警与重试按钮。 */
+.notes-titlebar-actions {
+  margin-left: 4px;
+}
+
+.notes-tab-actions-slot .notes-chrome-text-button {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+.notes-tab-actions-slot .notes-chrome-text-button[aria-pressed='true'] {
+  background: hsl(var(--primary) / 12%);
+  color: hsl(var(--primary));
+}
+
+.notes-tab-actions-slot .notes-chrome-text-button[aria-pressed='true']:hover {
+  background: hsl(var(--primary) / 18%);
+  color: hsl(var(--primary));
+}
+
+.notes-tab-actions-slot .notes-chrome-text-button > span,
+.notes-tab-actions-slot .notes-chrome-caret {
+  display: none;
+}
+
+.notes-tab-actions-slot .notes-chrome-compact-icon {
+  display: inline-block;
+}
+
+.notes-tab-actions-slot .notes-save-indicator[data-status='saved']:not([data-just-saved='true']),
+.notes-tab-actions-slot .notes-save-indicator-meta {
+  display: none;
+}
+
+.notes-tab-actions-slot .notes-save-indicator:not([data-status='failed'], [data-status='conflict']) {
+  padding-inline: 4px;
+}
+
+.notes-tab-actions-slot .notes-save-indicator:not([data-status='failed'], [data-status='conflict']) > span:not(.notes-save-indicator-dot) {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .notes-tab-actions-slot .notes-chrome-text-button {
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@container notes-tabbar (max-width: 560px) {
+  .notes-tab-actions-slot .notes-chrome-text-button {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .notes-tab-actions-slot .notes-chrome-text-button > span,
+  .notes-tab-actions-slot .notes-chrome-caret {
+    display: none;
+  }
+
+  .notes-tab-actions-slot .notes-chrome-compact-icon {
+    display: inline-block;
+  }
+
+  /* 已保存时整段隐藏；未保存/失败只留状态点或警示图标（悬停 title 仍有完整说明） */
+  .notes-tab-actions-slot .notes-save-indicator[data-status='saved'],
+  .notes-tab-actions-slot .notes-save-indicator-meta {
+    display: none;
+  }
+
+  .notes-tab-actions-slot .notes-save-indicator > span:not(.notes-save-indicator-dot) {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .notes-tab-actions-slot .notes-chrome-text-button {
+      width: auto;
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}
+
+@container notes-tabbar (max-width: 460px) {
+  .notes-tab-actions-slot {
+    gap: 1px;
+  }
+
+  .notes-tab-actions-slot .notes-chrome-text-button {
+    width: 26px;
+  }
+}
+
+/* ── 编辑器壳层窄容器（440–560px 桌面分屏窗口，sizeClass=compact 时顶栏操作不传送到标题栏） ──
+   桌面视口 1440px 下 @media (max-width: 640px) 与 Tailwind md: 均不生效，
+   必须按 notes-shell 容器内联宽度收紧 gutter 并折叠次要 chrome，防止工具栏溢出或裁剪主操作。 */
+@container notes-shell (max-width: 560px) {
+  .notes-editor-header-section,
+  .notes-editor-content,
+  .notes-column {
+    --notes-gutter: 24px;
+  }
+
+  .notes-editor-chrome-row .notes-save-indicator-meta {
+    display: none;
+  }
+
+  .notes-editor-chrome-row .notes-chrome-text-button {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .notes-editor-chrome-row .notes-chrome-text-button > span,
+  .notes-editor-chrome-row .notes-chrome-caret {
+    display: none;
+  }
+
+  .notes-editor-chrome-row .notes-chrome-compact-icon {
+    display: inline-block;
+  }
+
+  .notes-editor-chrome-row .notes-save-indicator[data-status='saved'] {
+    display: none;
+  }
+
+  .notes-editor-chrome-row .notes-save-indicator > span:not(.notes-save-indicator-dot) {
+    display: none;
+  }
+
+  .notes-editor-toolbar {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  @media (pointer: coarse) {
+    .notes-editor-chrome-row .notes-chrome-text-button {
+      width: auto;
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}
+
+@container notes-shell (max-width: 460px) {
+  .notes-editor-header-section,
+  .notes-editor-content,
+  .notes-column {
+    --notes-gutter: 16px;
+  }
+
+  .notes-editor-chrome-row {
+    gap: 2px;
+  }
+
+  .notes-editor-chrome-row .notes-chrome-text-button {
+    width: 26px;
+  }
+
+  .notes-ai-checkpoint-bar .notes-column {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}

@@ -1,0 +1,23 @@
+/* ============================================
+   思维导图 / 大纲笔记 — 样式总入口
+   保持原有 `import './styles/mindmap.css'` 100% 兼容，
+   内部按职责拆分为 7 个高内聚子模块。
+   ============================================ */
+
+@import './modules/mm-tokens.css';
+@import './modules/mm-toolbar.css';
+@import './modules/mm-canvas.css';
+@import './modules/mm-nodes-edges.css';
+@import './modules/mm-overlays.css';
+@import './modules/mm-outline.css';
+@import './modules/mm-mobile.css';
+
+/* 入口定位契约：借 .mindmap-container 取变量的 portal 浮层（选区气泡、右键菜单）
+   必须保持 fixed，不得被 .mindmap-container 的 position: relative 覆盖 */
+.mindmap-container {
+  position: relative;
+}
+
+.mindmap-container.fixed {
+  position: fixed;
+}

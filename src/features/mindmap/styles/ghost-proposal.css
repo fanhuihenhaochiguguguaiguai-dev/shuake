@@ -1,0 +1,181 @@
+/* ============================================
+   幽灵提案层 (MindMap Ghost Proposal Layer)
+   所有色阶均派生自主题语义令牌，随 paper/minimal/default/dark 主题自动和谐；
+   阴影锚定 --shadow-base，玻璃模糊走 --wb-glass-blur 性能降级契约。
+   ============================================ */
+
+/* stylelint-disable selector-class-pattern */
+
+.mm-ghost-proposal-layer {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.mm-ghost-edges-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.mm-ghost-node {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed var(--mm-ghost-border, hsl(var(--primary) / 48%));
+  background: var(--mm-ghost-bg, color-mix(in srgb, hsl(var(--card)) 88%, hsl(var(--primary)) 6%));
+  backdrop-filter: var(--wb-glass-blur, none);
+  border-radius: 10px;
+  padding: 6px 12px;
+  box-shadow: var(--mm-ghost-shadow, 0 2px 8px hsl(var(--shadow-base) / 8%));
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-ghost-diff-halo {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed var(--mm-ghost-border, hsl(var(--primary) / 48%));
+  border-radius: 10px;
+}
+
+.mm-ghost-diff-pill {
+  position: absolute;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 1px dashed var(--mm-ghost-border, hsl(var(--primary) / 48%));
+  background: var(--mm-ghost-bg, color-mix(in srgb, hsl(var(--card)) 88%, hsl(var(--primary)) 6%));
+  backdrop-filter: var(--wb-glass-blur, none);
+  border-radius: 9999px;
+  white-space: nowrap;
+  box-shadow: var(--mm-ghost-shadow, 0 2px 6px hsl(var(--shadow-base) / 8%));
+}
+
+.mm-ghost-remove-overlay {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed var(--mm-ghost-remove-border, hsl(var(--destructive) / 42%));
+  background: var(--mm-ghost-remove-bg, hsl(var(--destructive) / 7%));
+  border-radius: 10px;
+}
+
+.mm-ghost-remove-badge {
+  position: absolute;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 1px dashed var(--mm-ghost-remove-border, hsl(var(--destructive) / 42%));
+  background: var(--mm-ghost-bg, color-mix(in srgb, hsl(var(--card)) 88%, hsl(var(--primary)) 6%));
+  color: var(--mm-ghost-remove-fg, hsl(var(--destructive)));
+  backdrop-filter: var(--wb-glass-blur, none);
+  border-radius: 9999px;
+  white-space: nowrap;
+  box-shadow: var(--mm-ghost-shadow, 0 2px 6px hsl(var(--shadow-base) / 8%));
+}
+
+.mm-ghost-action-capsule {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.92;
+  transition: opacity 140ms ease;
+}
+
+.mm-ghost-action-capsule:hover,
+.mm-ghost-action-capsule:focus-within {
+  opacity: 1;
+}
+
+.mm-ghost-action-btn {
+  position: relative;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--mm-celadon-border, hsl(var(--primary) / 26%));
+  background: var(--mm-celadon-pill-bg, hsl(var(--primary) / 9%));
+  color: var(--mm-celadon-pill-fg, color-mix(in srgb, hsl(var(--primary)) 76%, hsl(var(--foreground))));
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    transform 140ms ease;
+}
+
+.mm-ghost-action-btn:hover {
+  background: var(--mm-celadon-pill-bg-hover, hsl(var(--primary) / 16%));
+}
+
+.mm-ghost-action-btn:active {
+  transform: scale(0.97);
+}
+
+.mm-ghost-action-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.mm-ghost-action-btn--reject {
+  border-color: var(--mm-border, hsl(var(--border)));
+  background: transparent;
+  color: var(--mm-text-secondary, hsl(var(--muted-foreground)));
+}
+
+.mm-ghost-action-btn--reject:hover {
+  background: var(--mm-ghost-remove-bg, hsl(var(--destructive) / 7%));
+  color: var(--mm-ghost-remove-fg, hsl(var(--destructive)));
+  border-color: var(--mm-ghost-remove-border, hsl(var(--destructive) / 42%));
+}
+
+/* 触屏 44px 触控热区扩展（视觉胶囊保持紧凑，伪元素外扩至 ≥ 44px） */
+@media (pointer: coarse) {
+  .mm-ghost-action-btn {
+    min-height: 28px;
+    padding: 0 10px;
+  }
+
+  .mm-ghost-action-btn::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+
+  .mm-ghost-action-capsule {
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-ghost-node,
+  .mm-ghost-action-capsule,
+  .mm-ghost-action-btn {
+    transition: none;
+  }
+
+  .mm-ghost-action-btn:active {
+    transform: none;
+  }
+}
+
+/* stylelint-enable selector-class-pattern */

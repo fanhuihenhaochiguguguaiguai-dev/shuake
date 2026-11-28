@@ -1,0 +1,82 @@
+.ProseMirror:has(> .ds-note-columns) {
+  container-type: inline-size;
+  container-name: ds-note-editor;
+}
+
+.ProseMirror .ds-note-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.75rem;
+  width: 100%;
+  min-width: 0;
+  margin-block: 1rem;
+}
+
+.ProseMirror .ds-note-columns[data-layout="cornell"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.ProseMirror .ds-note-column {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.ProseMirror .ds-note-column + .ds-note-column::before {
+  content: '';
+  position: absolute;
+  top: 0.15rem;
+  bottom: 0.15rem;
+  left: calc(-1.75rem / 2);
+  width: 1px;
+  background: var(--notes-hairline, hsl(var(--foreground) / 0.07));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--notes-hover-transition, 120ms ease);
+}
+
+.ProseMirror .ds-note-columns:hover .ds-note-column + .ds-note-column::before,
+.ProseMirror .ds-note-columns:focus-within .ds-note-column + .ds-note-column::before {
+  opacity: 1;
+}
+
+/* The table itself owns overflow. Never make the whole page/column scroll. */
+.ProseMirror .ds-note-column table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ProseMirror .ds-note-column :is(.tableWrapper, .milkdown-table-block, pre) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 767px) {
+  .ProseMirror .ds-note-columns,
+  .ProseMirror .ds-note-columns[data-layout="cornell"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ProseMirror .ds-note-column + .ds-note-column::before {
+    display: none;
+  }
+}
+
+/* Split panes also need the narrow layout on a desktop sized viewport. */
+@container ds-note-editor (max-width: 600px) {
+  .ProseMirror .ds-note-columns,
+  .ProseMirror .ds-note-columns[data-layout="cornell"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ProseMirror .ds-note-column + .ds-note-column::before {
+    display: none;
+  }
+}

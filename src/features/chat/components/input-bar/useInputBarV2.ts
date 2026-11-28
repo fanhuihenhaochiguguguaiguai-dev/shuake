@@ -1,0 +1,1177 @@
+/**
+ * Chat V2 - InputBar Hook
+ *
+ * 从 V2 Store 订阅状态并封装 Actions。
+ * 遵循 SSOT 原则：UI 只订阅 Store，不直接修改状态。
+ */
+
+import { useCallback, useMemo, useRef } from 'react';
+import { useStore, type StoreApi } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
+import type { ChatStore } from '../../core/types/store';
+import { COMPOSER_PANEL_KEYS, type AttachmentMeta, type PanelStates, type PdfProcessingStatus } from '../../core/types/common';
+import { QUEUE_HARD_CAP } from '../../core/types/queue';
+import { showGlobalNotification } from '@/components/UnifiedNotification';
+import { useSystemStatusStore } from '@/stores/systemStatusStore';
+import i18n from 'i18next';
+import type { ModelInfo } from '../../utils/parseModelMentions';
+import { isMultiModelSelectEnabled } from '@/config/featureFlags';
+import { usePdfProcessingStore } from '@/features/pdf/stores/pdfProcessingStore';
+import {
+  getMissingInjectModesForAttachment,
+  getMediaTypeForAttachment,
+  hasAnySelectedInjectModeReady,
+  resolveExplicitInjectModes,
+} from './injectModeUtils';
+import { keepsTurnsWithoutChatModel, resolveChatReadiness, triggerOpenSettingsModels } from '@/features/chat/readiness/readinessGate';
+import { clearComposerDraft } from './composerDraftStorage';
+import { generateId } from '../../core/store/createChatStore';
+import { resetBridgeState } from '../../core/middleware/eventBridge';
+import {
+  agentMeshHost,
+  isAgentMeshHostConnected,
+  normalizeAgentHandle,
+  resolveAgentDisplayName,
+  selectActiveExternalThreadForSession,
+  selectSelectedCliEffortForSession,
+  selectSelectedCliForSession,
+  selectSelectedCliModelForSession,
+  useAgentMeshStore,
+  type DetectedMeshAgent,
+  type MeshThreadState,
+} from '@/features/agent-mesh';
+import type { AgentMentionItem } from './useModelMentionAutocomplete';
+
+let sessionDraftLruClearer: ((sessionId: string) => void) | null = null;
+
+/**
+ * Registers the UI-layer LRU draft clearer without coupling this hook module
+ * to InputBarUI's full component tree.
+ */
+export function registerSessionDraftLruClearer(
+  clearer: ((sessionId: string) => void) | null,
+): void {
+  sessionDraftLruClearer = clearer;
+}
+// ============================================================================
+// InputBar 选项
+// ============================================================================
+
+export interface UseInputBarV2Options {
+  /** 可用模型列表（用于 @模型 解析，多变体支持） */
+  availableModels?: ModelInfo[];
+  /** 获取已选中的模型（chips）- 发送前调用 */
+  getSelectedModels?: () => ModelInfo[];
+  /** 清空已选中的模型 - 发送成功后调用 */
+  clearSelectedModels?: () => void;
+  /** 获取已选中的智能体（@agent chips）- 发送前调用 */
+  getSelectedAgents?: () => AgentMentionItem[];
+  /** 清空已选中的智能体 - 发送成功后调用 */
+  clearSelectedAgents?: () => void;
+  /** 获取当前会话绑定的本地编程 CLI 引擎（T3-Code 模式） */
+  getSelectedSessionCli?: () => DetectedMeshAgent | null;
+  /** ★ 构建 PDF 页码引用标签字符串（如 [PDF@sourceId:1][PDF@sourceId:3]） */
+  buildPdfRefTags?: () => string;
+  /** ★ 获取「选择此页」抽取的页面正文快照（发送时自动注入 <selection> 上下文） */
+  getSelectedPagesContext?: () => {
+    sourceId: string;
+    sourceName: string;
+    locator: string;
+    text: string;
+  } | null;
+  /** ★ 清除 PDF 页码选择（发送成功后调用） */
+  clearPdfPageRefs?: () => void;
+  /** 发送提交时同步清理会话级 LRU 草稿 */
+  onClearDraft?: (sessionId: string | null | undefined) => void;
+  /** 队列是否启用（来自设置开关）。默认 false（关闭则保持原冻结行为）。 */
+  queueEnabled?: boolean;
+}
+
+/**
+ * useInputBarV2 - V2 输入栏 Hook
+ *
+ * 细粒度订阅 Store 状态，封装 Actions。
+ *
+ * @param store - V2 Store 引用
+ * @param options - 可选配置（教材页面注入等）
+ * @returns 状态和 Actions
+ */
+export function useInputBarV2(
+  store: StoreApi<ChatStore>,
+  options?: UseInputBarV2Options
+) {
+  // 使用 ref 保持回调的最新引用，避免闭包陈旧问题
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  // 发送重入保护：sendMessage 在真正落库/入队前有多个 await（readiness、模型能力查询），
+  // 期间快速连按 Enter / 连点发送会并发进入，队列模式下会把同一内容重复入队
+  const sendInFlightRef = useRef(false);
+  // 🔧 订阅合并：使用单个聚合选择器 + shallow 比较
+  const {
+    sessionId,
+    inputValue,
+    attachments,
+    panelStates,
+    sessionStatus,
+    queueLength,
+    permissionPresetSyncing,
+  } = useStore(
+    store,
+    useShallow((s) => ({
+      sessionId: s.sessionId,
+      inputValue: s.inputValue,
+      attachments: s.attachments,
+      panelStates: s.panelStates,
+      sessionStatus: s.sessionStatus,
+      queueLength: s.queuedMessages?.length ?? 0,
+      permissionPresetSyncing: s.permissionPresetSyncing ?? false,
+    }))
+  );
+
+  const activeExternalThread = useAgentMeshStore((meshState) =>
+    selectActiveExternalThreadForSession(meshState, sessionId),
+  );
+  const isExternalRunning = Boolean(activeExternalThread);
+
+  // ========== 派生状态 ==========
+
+  // 是否正在流式生成（包含 aborting 与外部 CLI 活跃回合，激活原生停止按钮与排队/引导栏）
+  const isStreaming =
+    sessionStatus === 'streaming' || sessionStatus === 'aborting' || isExternalRunning;
+
+  // 是否可以发送：idle 状态下可发送；权限档位切换 IPC 在途时暂停发送，
+  // 避免后端以旧档位执行本轮工具（切换竞态）。
+  const canSend = sessionStatus === 'idle' && !permissionPresetSyncing;
+
+  // 是否可以中断：streaming 状态或外部 CLI 运行中可中断
+  const canAbort = sessionStatus === 'streaming' || isExternalRunning;
+
+  // 队列设置（来自外部）
+  const queueEnabled = options?.queueEnabled ?? false;
+
+  // 是否可提交（idle 直发 OR streaming/外部 CLI 运行中且队列未满）
+  const canSubmit = (sessionStatus === 'idle' && !permissionPresetSyncing)
+    || (queueEnabled && queueLength < QUEUE_HARD_CAP)
+    || (isExternalRunning && queueLength < QUEUE_HARD_CAP);
+
+  // ========== 封装 Actions ==========
+
+  // 设置输入内容
+  const setInputValue = useCallback(
+    (value: string) => {
+      store.getState().setInputValue(value);
+    },
+    [store]
+  );
+
+  // 发送消息
+  const sendMessage = useCallback(async () => {
+    if (sendInFlightRef.current) {
+      return;
+    }
+    sendInFlightRef.current = true;
+    try {
+      await sendMessageInner();
+    } finally {
+      sendInFlightRef.current = false;
+    }
+
+    async function sendMessageInner() {
+    // 🆕 维护模式检查：阻止发送消息
+    if (useSystemStatusStore.getState().maintenanceMode) {
+      showGlobalNotification('warning', i18n.t('common:maintenance.blocked_chat_send', '维护模式下无法发送消息，请稍后再试。'));
+      return;
+    }
+
+    const state = store.getState();
+
+    const resolveEffectiveSessionCli = (
+      targetOpts: UseInputBarV2Options | undefined,
+      sid: string | null | undefined,
+    ): DetectedMeshAgent | null => {
+      if (targetOpts?.getSelectedSessionCli) {
+        return targetOpts.getSelectedSessionCli();
+      }
+      const meshState = useAgentMeshStore.getState();
+      const cliId = selectSelectedCliForSession(meshState, sid);
+      if (!cliId) return null;
+      return (
+        meshState.agents.find(
+          (a) =>
+            a.driverKind !== 'builtin' &&
+            a.installed &&
+            (a.id === cliId || normalizeAgentHandle(a.handle || a.id) === cliId),
+        ) ?? null
+      );
+    };
+
+    const liveExternalBeforeGuard = selectActiveExternalThreadForSession(
+      useAgentMeshStore.getState(),
+      state.sessionId,
+    );
+    // 守卫检查
+    // ★ B5 修复：所有 early-return 路径统一给出可见反馈（与注入模式守卫一致），
+    // 竞态下用户点发送不再「无声失败」
+    // 队列模式：sessionStatus 为 streaming 时也允许（会走 enqueue 分支）；
+    // 若处于 aborting 过渡态且未开启队列，允许走后续抢占/发送恢复路径而不丢弃草稿
+    const isAbortingTransition = state.sessionStatus === 'aborting';
+    const willEnqueue =
+      state.sessionStatus === 'streaming' ||
+      (isAbortingTransition && queueEnabled);
+    if (willEnqueue) {
+      // 队列守卫：必须启用（或外部 CLI 回合运行中支持排队/引导）且未满
+      if ((!queueEnabled && !liveExternalBeforeGuard) || (state.queuedMessages?.length ?? 0) >= QUEUE_HARD_CAP) {
+        console.warn('[useInputBarV2] Cannot enqueue: queue disabled or full');
+        showGlobalNotification(
+          'warning',
+          !queueEnabled
+            ? i18n.t('chatV2:inputBar.sendGuard.streaming')
+            : i18n.t('chatV2:queue.fullTooltip')
+        );
+        return;
+      }
+    } else if (!isAbortingTransition && !state.canSend()) {
+      console.warn('[useInputBarV2] Cannot send: guard check failed');
+      showGlobalNotification(
+        'warning',
+        i18n.t('chatV2:inputBar.sendGuard.notReady')
+      );
+      return;
+    }
+
+    // 权限档位切换 IPC 在途：暂缓发送，等后端落库确认后再发，
+    // 防止本轮工具调用以旧档位执行（直调 sendMessage 的防御路径）。
+    if (state.permissionPresetSyncing) {
+      console.warn('[useInputBarV2] Cannot send: permission preset switch in flight');
+      showGlobalNotification(
+        'warning',
+        i18n.t('chatV2:authority.permissionPreset.switchInProgress', '权限档位切换中，请稍候再发送')
+      );
+      return;
+    }
+
+    const rawContent = state.inputValue.trim();
+    const initialOpts = optionsRef.current;
+    const precheckAgents = initialOpts?.getSelectedAgents ? initialOpts.getSelectedAgents() : [];
+    const precheckModels = initialOpts?.getSelectedModels ? initialOpts.getSelectedModels() : [];
+    const precheckSessionCli = resolveEffectiveSessionCli(initialOpts, state.sessionId);
+    const liveExternalThread = selectActiveExternalThreadForSession(
+      useAgentMeshStore.getState(),
+      state.sessionId,
+    );
+    const isDirectSingleExternalTurn =
+      (precheckAgents.length === 1 &&
+        precheckAgents[0].isExternalCli &&
+        precheckModels.length === 0) ||
+      (precheckAgents.length === 0 &&
+        precheckModels.length === 0 &&
+        Boolean(precheckSessionCli));
+    const isQueueForRunningExternal =
+      Boolean(liveExternalThread) &&
+      precheckAgents.length === 0 &&
+      precheckModels.length === 0 &&
+      typeof state.enqueueMessage === 'function';
+
+    if (!isDirectSingleExternalTurn && !isQueueForRunningExternal) {
+      const readiness = await resolveChatReadiness();
+      if (!readiness.ok && !keepsTurnsWithoutChatModel()) {
+        showGlobalNotification('warning', readiness.message || i18n.t('chatV2:readiness.not_ready'));
+        if (readiness.cta === 'OPEN_SETTINGS_MODELS') triggerOpenSettingsModels();
+        return;
+      }
+
+      // 自动分配模型的提示通知
+      if (readiness.code === 'MODEL2_AUTO_ASSIGNED' && readiness.message) {
+        showGlobalNotification('info', readiness.message);
+      }
+    }
+
+    const latestState = store.getState();
+    const currentAttachments = latestState.attachments;
+    const effectiveAttachments = currentAttachments;
+    const pendingContextRefs = Array.isArray(latestState.pendingContextRefs)
+      ? [...latestState.pendingContextRefs]
+      : null;
+    
+    // ========== 多变体支持（chips 模式） ==========
+    const content = latestState.inputValue.trim() || rawContent; // 输入内容已是纯文本（不含 @模型）
+    const opts = optionsRef.current;
+    
+    // 🔧 Feature Flag：检查多模型选择是否启用
+    const multiModelSelectEnabled = isMultiModelSelectEnabled();
+    const selectedModels = opts?.getSelectedModels ? opts.getSelectedModels() : undefined;
+    
+    // 🔧 Chip 模式：从 getSelectedModels 获取选中的模型
+    // 🚩 当 enableMultiModelSelect 为 false 时，仍允许单模型覆盖，但不触发 parallel
+    if (opts?.getSelectedModels) {
+      // 🔧 调试日志
+      if ((window as any).__multiVariantDebug?.log) {
+        (window as any).__multiVariantDebug.log('hook', 'getSelectedModels', {
+          count: selectedModels?.length ?? 0,
+          modelIds: selectedModels?.map(m => m.id) ?? [],
+          featureFlagEnabled: multiModelSelectEnabled,
+        });
+      }
+
+      if (selectedModels && selectedModels.length >= 2 && multiModelSelectEnabled) {
+        // 🔧 多变体模式：选择 >= 2 个模型
+        // 使用 id 字段（API 配置数据库 ID）因为后端需要它来查找模型配置
+        // 后端会从配置中提取真正的模型名称传递给前端用于 UI 显示
+        const modelIds = selectedModels.map(m => m.id);
+        
+        // 🔧 调试日志
+        if ((window as any).__multiVariantDebug?.log) {
+          (window as any).__multiVariantDebug.log('hook', 'setPendingParallelModelIds', {
+            modelIds,
+            count: modelIds.length,
+          }, 'success');
+        }
+        
+        state.setPendingParallelModelIds(modelIds);
+      } else if (selectedModels && selectedModels.length >= 1) {
+        // 🔧 单模型覆盖：选择 1 个模型时，覆盖当前使用的模型
+        const selectedModel = selectedModels[selectedModels.length - 1];
+        const selectedModelId = selectedModel.id;
+        
+        // 🔧 调试日志
+        if ((window as any).__multiVariantDebug?.log) {
+          (window as any).__multiVariantDebug.log('hook', 'singleModelOverride', {
+            modelId: selectedModelId,
+            modelName: selectedModel.name,
+          }, 'info');
+        }
+        
+        // 设置单个模型为当前使用的模型
+        // modelId: API 配置 ID，用于后端调用
+        // modelDisplayName: 模型标识符（如 "Qwen/Qwen3-8B"），用于前端显示
+        // modelIdPinnedByUser: 标记为用户显式固定，不随全局默认变化
+        state.setChatParams({
+          modelId: selectedModelId,
+          model2OverrideId: selectedModelId,
+          modelDisplayName: selectedModel.model || selectedModel.name,
+          modelIdPinnedByUser: true,
+        });
+        state.setPendingParallelModelIds(null);
+      } else {
+        // 无选择，使用默认模型
+        state.setPendingParallelModelIds(null);
+      }
+    } else {
+      // 🔧 调试日志
+      if ((window as any).__multiVariantDebug?.log) {
+        (window as any).__multiVariantDebug.log('hook', 'noGetSelectedModels', {
+          featureFlagEnabled: multiModelSelectEnabled,
+          hasGetSelectedModels: !!opts?.getSelectedModels,
+        }, 'warning');
+      }
+      // 清空（Feature Flag 关闭或无选择回调时）
+      state.setPendingParallelModelIds(null);
+    }
+    
+    const getAttachmentStatus = (attachment: AttachmentMeta): PdfProcessingStatus | undefined => {
+      if (!attachment.sourceId) {
+        return attachment.processingStatus;
+      }
+      return usePdfProcessingStore.getState().get(attachment.sourceId) || attachment.processingStatus;
+    };
+
+    const getMissingModesLabel = (attachment: AttachmentMeta, missingModes: string[]): string => {
+      const mediaTypeKey = getMediaTypeForAttachment(attachment) === 'pdf' ? 'pdf' : 'image';
+      const modeLabels = missingModes.map((mode) => i18n.t(`chatV2:injectMode.${mediaTypeKey}.${mode}`, {
+        defaultValue: mode,
+      }));
+      return modeLabels.join(i18n.t('chatV2:inputBar.modeSeparator'));
+    };
+
+    // 源附件的注入选择不随 TM/MM 切换而改写。Rust context compiler 会为每个
+    // 目标模型分别选择原图直读、辅助 MM 观察、OCR 或无视觉文本降级。
+
+    // 检查是否有附件正在上传，或尚未完成 ContextRef 关联（防止后端落盘时缺失 userContextRefs 导致刷新后图片附件丢失）
+    const pendingContextRefIds = pendingContextRefs
+      ? new Set(pendingContextRefs.map((ref) => ref.resourceId))
+      : null;
+    const hasUnlinkedContextRefAttachment = pendingContextRefIds !== null && effectiveAttachments.some((attachment) => {
+      if (attachment.status !== 'ready' && attachment.status !== 'processing') {
+        return false;
+      }
+      return !attachment.resourceId || !pendingContextRefIds.has(attachment.resourceId);
+    });
+    const hasUploadingAttachments = effectiveAttachments.some(
+      a => a.status === 'uploading' || a.status === 'pending'
+    ) || hasUnlinkedContextRefAttachment;
+    if (hasUploadingAttachments) {
+      console.warn('[useInputBarV2] Cannot send: attachments still uploading or awaiting context ref');
+      showGlobalNotification(
+        'warning',
+        i18n.t('chatV2:inputBar.attachmentsUploading')
+      );
+      return;
+    }
+
+    const blockingModeAttachment = effectiveAttachments.find((attachment) => {
+      // SSOT 媒体识别：MIME OR 扩展名（含空 mime 的图片文件）
+      const isMedia = getMediaTypeForAttachment(attachment) !== null;
+      if (!isMedia) {
+        return false;
+      }
+      if (attachment.status !== 'ready' && attachment.status !== 'processing') {
+        return false;
+      }
+      const status = getAttachmentStatus(attachment);
+      return !hasAnySelectedInjectModeReady(attachment, status);
+    });
+
+    if (blockingModeAttachment) {
+      const status = getAttachmentStatus(blockingModeAttachment);
+      const missingModes = getMissingInjectModesForAttachment(blockingModeAttachment, status);
+      const missingLabel = getMissingModesLabel(blockingModeAttachment, missingModes);
+      showGlobalNotification(
+        'warning',
+        i18n.t('chatV2:inputBar.attachmentNotReady', {
+          name: blockingModeAttachment.name,
+          modes: missingLabel || missingModes.join(', '),
+        })
+      );
+      return;
+    }
+
+    // ★ P2：error 附件不再静默剔除——发送前明确列出被排除的文件名
+    const errorAttachments = effectiveAttachments.filter((a) => a.status === 'error');
+    if (errorAttachments.length > 0) {
+      const separator = i18n.t('chatV2:inputBar.modeSeparator');
+      const names = errorAttachments.map((a) => a.name).join(separator);
+      showGlobalNotification(
+        'warning',
+        i18n.t('chatV2:inputBar.errorAttachmentsExcluded', {
+          count: errorAttachments.length,
+          names,
+        })
+      );
+    }
+
+    // 只发送 ready 状态，或 processing 但所选模式已就绪的附件。
+    const readyAttachments = effectiveAttachments.filter((attachment) => {
+      const isMedia = getMediaTypeForAttachment(attachment) !== null;
+
+      if (!isMedia) {
+        return attachment.status === 'ready';
+      }
+
+      if (attachment.status !== 'ready' && attachment.status !== 'processing') {
+        return false;
+      }
+
+      const status = getAttachmentStatus(attachment);
+      return hasAnySelectedInjectModeReady(attachment, status);
+    });
+
+    // ========== PDF 页码引用注入 ==========
+    // 如果用户选中了 PDF 页码，在消息末尾追加引用标签，并将所选页面的正文快照静默挂入本轮上下文
+    let finalContent = content;
+    const pdfRefTags = opts?.buildPdfRefTags?.() || '';
+    const selectedPagesSnapshot = pdfRefTags ? opts?.getSelectedPagesContext?.() ?? null : null;
+    if (pdfRefTags) {
+      finalContent = content ? `${content}\n${pdfRefTags}` : pdfRefTags;
+    }
+
+    // ========== 智能体 @agent / 会话 CLI 引擎路由决策 ==========
+    const selectedAgents = opts?.getSelectedAgents ? opts.getSelectedAgents() : [];
+    const sessionCli = resolveEffectiveSessionCli(opts, latestState.sessionId);
+    const explicitExternalAgent =
+      selectedAgents.length === 1 &&
+      selectedAgents[0].isExternalCli &&
+      (!selectedModels || selectedModels.length === 0)
+        ? selectedAgents[0]
+        : null;
+    const isSessionCliEngineTurn =
+      selectedAgents.length === 0 &&
+      (!selectedModels || selectedModels.length === 0) &&
+      Boolean(sessionCli);
+    const isSingleExternalFastPath = Boolean(explicitExternalAgent) || isSessionCliEngineTurn;
+    const isMultiAgentCoordinatorRoute =
+      selectedAgents.length >= 2 ||
+      (selectedAgents.length === 1 &&
+        selectedAgents[0].isExternalCli &&
+        Boolean(selectedModels && selectedModels.length > 0));
+    const isSwarmBroadcastFastPath =
+      selectedAgents.length === 1 &&
+      selectedAgents[0].driverKind === 'swarm_broadcast' &&
+      (!selectedModels || selectedModels.length === 0);
+
+    if (isMultiAgentCoordinatorRoute) {
+      const handles = selectedAgents.map((agent) => `@${agent.agentHandle}`).join(', ');
+      const routingHeader = `[协同智能体: ${handles}]`;
+      finalContent = finalContent ? `${routingHeader}\n${finalContent}` : routingHeader;
+    }
+
+    // 合并附件
+    const allAttachments = [...readyAttachments];
+
+    // 内容检查
+    if (!finalContent && allAttachments.length === 0) {
+      console.warn('[useInputBarV2] Cannot send: no content');
+      showGlobalNotification(
+        'warning',
+        i18n.t('common:messages.error.empty_input', '请输入内容')
+      );
+      return;
+    }
+
+    // 正文已拷贝到 finalContent。先清草稿（sessionStorage + 内存 LRU）+ 乐观清空输入框：
+    // 1) 避免异步 prep 期间 debounce 又把正文写回 sessionStorage
+    // 2) 首条消息 empty→docked remount 或页面刷新时不会把已发送内容恢复进输入框
+    // sendMessageWithIds 仍会再清一次（attachments / sticky refs），此处只提前清文本。
+    const previousInput = latestState.inputValue;
+    const previousAttachments = [...currentAttachments];
+    clearComposerDraft(latestState.sessionId);
+    opts?.onClearDraft?.(latestState.sessionId);
+    if (latestState.sessionId) {
+      sessionDraftLruClearer?.(latestState.sessionId);
+    }
+    latestState.setInputValue('');
+
+    try {
+      // ── Fast-Path 2: 蜂群 @all 广播高优指令 ──
+      if (isSwarmBroadcastFastPath && isAgentMeshHostConnected() && latestState.sessionId) {
+        await agentMeshHost.swarmControl({
+          action: 'post_board',
+          chatSessionId: latestState.sessionId,
+          text: `@all ${finalContent}`,
+          priority: 'correction',
+          mentions: ['all'],
+        });
+        latestState.clearAttachments();
+        if (pdfRefTags && opts?.clearPdfPageRefs) {
+          opts.clearPdfPageRefs();
+        }
+        opts?.clearSelectedAgents?.();
+        return;
+      }
+
+      // ── 运行中的外部 CLI 会话：继续输入自动进入 QueuedMessageStack（支持一键 Steer 纠偏） ──
+      const currentExternalThread = selectActiveExternalThreadForSession(
+        useAgentMeshStore.getState(),
+        latestState.sessionId,
+      );
+      if (
+        currentExternalThread &&
+        selectedAgents.length === 0 &&
+        (!selectedModels || selectedModels.length === 0) &&
+        typeof latestState.enqueueMessage === 'function' &&
+        (latestState.queuedMessages?.length ?? 0) < QUEUE_HARD_CAP
+      ) {
+        const nonStickyRefs = (latestState.pendingContextRefs ?? []).filter(
+          (r) => r.isSticky !== true,
+        );
+        latestState.enqueueMessage(finalContent, allAttachments, nonStickyRefs);
+        latestState.clearAttachments();
+        if (pdfRefTags && opts?.clearPdfPageRefs) {
+          opts.clearPdfPageRefs();
+        }
+        return;
+      }
+
+      // ── Fast-Path 1: 单个外部编程 CLI 100% 原生 Chat V2 消息流执行 ──
+      if (isSingleExternalFastPath && !willEnqueue && !currentExternalThread) {
+        const targetAgentId = explicitExternalAgent
+          ? explicitExternalAgent.agentId
+          : sessionCli!.id;
+        const agentDisplayName = explicitExternalAgent
+          ? explicitExternalAgent.name || resolveAgentDisplayName(targetAgentId)
+          : resolveAgentDisplayName(sessionCli!.id, sessionCli!.name);
+        const displayUserContent = explicitExternalAgent
+          ? finalContent
+            ? `@${explicitExternalAgent.agentHandle} ${finalContent}`
+            : `@${explicitExternalAgent.agentHandle}`
+          : finalContent;
+
+        const targetSessionId = latestState.sessionId || 'default';
+        const meshSnapshot = useAgentMeshStore.getState();
+        const sessionBoundCliId = selectSelectedCliForSession(meshSnapshot, latestState.sessionId);
+        const appliesSessionCliOverrides =
+          isSessionCliEngineTurn ||
+          Boolean(sessionBoundCliId && normalizeAgentHandle(sessionBoundCliId) === normalizeAgentHandle(targetAgentId));
+        const selectedCliModel = appliesSessionCliOverrides
+          ? selectSelectedCliModelForSession(meshSnapshot, latestState.sessionId)
+          : null;
+        const selectedCliEffort = appliesSessionCliOverrides
+          ? selectSelectedCliEffortForSession(meshSnapshot, latestState.sessionId)
+          : null;
+        const effectiveAssistantLabel = selectedCliModel
+          ? `${agentDisplayName} (${selectedCliModel})`
+          : agentDisplayName;
+        const userMessageId = generateId('msg');
+        const assistantMessageId = generateId('msg');
+
+        const latestBeforeCommit = store.getState();
+        let createdNativeMessages = false;
+        const createdUserBlockIds: string[] = [];
+
+        if (typeof latestBeforeCommit.sendMessageWithIds === 'function') {
+          await latestBeforeCommit.sendMessageWithIds(
+            displayUserContent,
+            readyAttachments,
+            userMessageId,
+            assistantMessageId,
+          );
+          createdNativeMessages = true;
+
+          const postCommitState = store.getState();
+          if (postCommitState.messageMap instanceof Map) {
+            const createdUser = postCommitState.messageMap.get(userMessageId);
+            if (createdUser?.blockIds) {
+              createdUserBlockIds.push(...createdUser.blockIds);
+            }
+            const createdAssistant = postCommitState.messageMap.get(assistantMessageId);
+            if (createdAssistant) {
+              const nextMap = new Map(postCommitState.messageMap);
+              nextMap.set(assistantMessageId, {
+                ...createdAssistant,
+                _meta: {
+                  ...createdAssistant._meta,
+                  modelId: effectiveAssistantLabel,
+                  modelDisplayName: effectiveAssistantLabel,
+                },
+              });
+              store.setState({ messageMap: nextMap });
+            }
+          }
+        }
+
+        const rollbackNativeTurn = (restoreDraft: boolean) => {
+          if (createdNativeMessages) {
+            store.setState((s) => {
+              const nextMap = s.messageMap instanceof Map ? new Map(s.messageMap) : s.messageMap;
+              if (nextMap instanceof Map) {
+                nextMap.delete(userMessageId);
+                nextMap.delete(assistantMessageId);
+              }
+              const nextBlocks = s.blocks instanceof Map ? new Map(s.blocks) : s.blocks;
+              if (nextBlocks instanceof Map) {
+                createdUserBlockIds.forEach((id) => nextBlocks.delete(id));
+              }
+              const nextOrder = Array.isArray(s.messageOrder)
+                ? s.messageOrder.filter((id) => id !== userMessageId && id !== assistantMessageId)
+                : s.messageOrder;
+              return {
+                ...(nextMap instanceof Map ? { messageMap: nextMap } : {}),
+                ...(nextBlocks instanceof Map ? { blocks: nextBlocks } : {}),
+                ...(Array.isArray(nextOrder) ? { messageOrder: nextOrder } : {}),
+                sessionStatus: 'idle' as const,
+                currentStreamingMessageId: null,
+                ...(restoreDraft ? { attachments: previousAttachments } : {}),
+              };
+            });
+          }
+          if (restoreDraft) {
+            store.getState().setInputValue(previousInput);
+          }
+        };
+
+        let startedThread: MeshThreadState | null = null;
+        try {
+          let binding = useAgentMeshStore.getState().workspaceBindings[targetSessionId] ?? null;
+          if (!binding && latestState.sessionId) {
+            binding = await agentMeshHost.getWorkspaceBinding(latestState.sessionId);
+          }
+          const cwd = binding?.rootPath ?? '';
+          const promptForExternal = selectedPagesSnapshot?.text
+            ? `<study_context source="${selectedPagesSnapshot.sourceName}" locator="${selectedPagesSnapshot.locator}">\n${selectedPagesSnapshot.text}\n</study_context>\n\n${finalContent}`
+            : finalContent;
+
+          resetBridgeState(targetSessionId);
+
+          startedThread = await agentMeshHost.startTurn({
+            chatSessionId: targetSessionId,
+            agentId: targetAgentId,
+            rosterName:
+              explicitExternalAgent?.driverKind === 'swarm_member'
+                ? explicitExternalAgent.agentHandle
+                : undefined,
+            cwd,
+            prompt: promptForExternal,
+            userPrompt: displayUserContent,
+            ...(selectedCliModel ? { model: selectedCliModel } : {}),
+            ...(selectedCliEffort ? { reasoningEffort: selectedCliEffort } : {}),
+            timelineMode: 'native_chat',
+            userMessageId,
+            assistantMessageId,
+            isolatedBranch: binding?.isolatedBranch,
+            pdfRefTags: pdfRefTags || undefined,
+            pdfContext: selectedPagesSnapshot,
+            contextRefs: pendingContextRefs ?? undefined,
+          });
+        } catch (startErr) {
+          rollbackNativeTurn(true);
+          throw startErr;
+        }
+
+        if (!startedThread && !isAgentMeshHostConnected()) {
+          rollbackNativeTurn(true);
+          showGlobalNotification(
+            'warning',
+            i18n.t(
+              'agentMesh:routing.hostUnavailable',
+              '外部智能体宿主桥接未就绪，请在桌面端启用多智能体插件',
+            ),
+          );
+          return;
+        }
+
+        // Mock / 非原生事件桥回退：当宿主未返回 nativeTimelineAttached === true 时，
+        // 在助手消息上创建内容块并镜像 useAgentMeshStore 状态更新直至终态。
+        if (startedThread && startedThread.nativeTimelineAttached !== true && createdNativeMessages) {
+          const targetThreadId = startedThread.threadId;
+          let contentBlockId: string | null = null;
+          const curStore = store.getState();
+          if (typeof curStore.createBlock === 'function') {
+            contentBlockId = curStore.createBlock(assistantMessageId, 'content');
+          } else if (curStore.blocks instanceof Map && curStore.messageMap instanceof Map) {
+            const fallbackBlockId = generateId('blk');
+            contentBlockId = fallbackBlockId;
+            store.setState((s) => {
+              const nextBlocks = new Map(s.blocks);
+              nextBlocks.set(fallbackBlockId, {
+                id: fallbackBlockId,
+                type: 'content',
+                status: 'pending',
+                messageId: assistantMessageId,
+                content: '',
+                startedAt: Date.now(),
+              });
+              const nextMap = new Map(s.messageMap);
+              const assistantMsg = nextMap.get(assistantMessageId);
+              if (assistantMsg) {
+                nextMap.set(assistantMessageId, {
+                  ...assistantMsg,
+                  blockIds: [...assistantMsg.blockIds, fallbackBlockId],
+                });
+              }
+              return { blocks: nextBlocks, messageMap: nextMap };
+            });
+          }
+
+          let lastMirroredText = '';
+          let settled = false;
+          let unsubscribeMirror: (() => void) | null = null;
+
+          const syncMirroredThread = (thread: MeshThreadState) => {
+            if (settled) return;
+            const s = store.getState();
+            if (contentBlockId && thread.assistantText !== lastMirroredText) {
+              if (typeof s.updateBlock === 'function') {
+                const existingBlock = s.blocks instanceof Map ? s.blocks.get(contentBlockId) : undefined;
+                s.updateBlock(contentBlockId, {
+                  content: thread.assistantText,
+                  ...(thread.assistantText.length > 0 && !existingBlock?.firstChunkAt
+                    ? { firstChunkAt: Date.now() }
+                    : {}),
+                  ...(existingBlock?.status !== 'success' && existingBlock?.status !== 'error'
+                    ? { status: 'running' }
+                    : {}),
+                });
+              } else if (
+                typeof s.updateBlockContent === 'function' &&
+                thread.assistantText.startsWith(lastMirroredText)
+              ) {
+                s.updateBlockContent(contentBlockId, thread.assistantText.slice(lastMirroredText.length));
+              }
+              lastMirroredText = thread.assistantText;
+            }
+
+            if (
+              thread.status === 'idle' ||
+              thread.status === 'stopped' ||
+              thread.status === 'failed'
+            ) {
+              settled = true;
+              unsubscribeMirror?.();
+              unsubscribeMirror = null;
+
+              const terminalStore = store.getState();
+              if (contentBlockId) {
+                if (thread.status === 'failed') {
+                  const errMsg = thread.errorMessage || 'External CLI execution failed';
+                  if (typeof terminalStore.setBlockError === 'function') {
+                    terminalStore.setBlockError(contentBlockId, errMsg);
+                  } else if (typeof terminalStore.updateBlockStatus === 'function') {
+                    terminalStore.updateBlockStatus(contentBlockId, 'error');
+                  }
+                } else if (typeof terminalStore.updateBlockStatus === 'function') {
+                  terminalStore.updateBlockStatus(contentBlockId, 'success');
+                }
+              }
+
+              if (typeof terminalStore.completeStream === 'function') {
+                const reason =
+                  thread.status === 'failed'
+                    ? 'error'
+                    : thread.status === 'stopped'
+                      ? 'cancelled'
+                      : 'success';
+                terminalStore.completeStream(reason, thread.errorMessage);
+              }
+              if (store.getState().sessionStatus !== 'idle') {
+                store.setState({
+                  sessionStatus: 'idle',
+                  currentStreamingMessageId: null,
+                });
+              }
+
+              const afterSettle = store.getState();
+              if (
+                afterSettle.sessionStatus === 'idle' &&
+                !afterSettle.dequeuing &&
+                (afterSettle.queuedMessages?.length ?? 0) > 0 &&
+                typeof afterSettle.maybeDequeue === 'function'
+              ) {
+                void afterSettle.maybeDequeue();
+              }
+            }
+          };
+
+          const initialThread =
+            useAgentMeshStore.getState().threads[targetThreadId] ?? startedThread;
+          syncMirroredThread(initialThread);
+
+          if (!settled) {
+            unsubscribeMirror = useAgentMeshStore.subscribe((meshState) => {
+              const latestThread = meshState.threads[targetThreadId];
+              if (!latestThread) return;
+              if (latestThread.nativeTimelineAttached === true) {
+                settled = true;
+                unsubscribeMirror?.();
+                unsubscribeMirror = null;
+                return;
+              }
+              syncMirroredThread(latestThread);
+            });
+          }
+        }
+
+        if (!createdNativeMessages) {
+          latestState.clearAttachments();
+        }
+        if (pdfRefTags && opts?.clearPdfPageRefs) {
+          opts.clearPdfPageRefs();
+        }
+        opts?.clearSelectedAgents?.();
+        return;
+      }
+
+      if (selectedPagesSnapshot?.text) {
+        const { selectionToChat } = await import('@/features/chat/context/selectionRef');
+        await selectionToChat({
+          text: selectedPagesSnapshot.text,
+          source: {
+            kind: 'pdf',
+            sourceId: selectedPagesSnapshot.sourceId || undefined,
+            locator: selectedPagesSnapshot.locator,
+            title: selectedPagesSnapshot.sourceName,
+          },
+          silent: true,
+        });
+      }
+
+      // 路由：streaming 时入队；aborting 过渡态优先走队首抢占（若 store 尚未回到 idle）；idle 时直发
+      const latestBeforeCommit = store.getState();
+      const shouldEnqueueForAborting =
+        latestBeforeCommit.sessionStatus === 'aborting' &&
+        typeof latestBeforeCommit.canSend === 'function' &&
+        !latestBeforeCommit.canSend() &&
+        typeof latestBeforeCommit.enqueueMessage === 'function' &&
+        (latestBeforeCommit.queuedMessages?.length ?? 0) < QUEUE_HARD_CAP;
+
+      if (willEnqueue || shouldEnqueueForAborting) {
+        // 入队：将当前 pending contextRefs（非 sticky）随消息一起快照入队，
+        // 但保留 pendingContextRefs 不清除 —— 用户还在为后续消息组合上下文。
+        const nonStickyRefs = (latestBeforeCommit.pendingContextRefs ?? []).filter(
+          (r) => r.isSticky !== true
+        );
+        latestBeforeCommit.enqueueMessage(finalContent, allAttachments, nonStickyRefs);
+        latestBeforeCommit.clearAttachments();
+        if (shouldEnqueueForAborting) {
+          const postQueue = store.getState().queuedMessages ?? [];
+          const tail = postQueue[postQueue.length - 1];
+          if (tail) {
+            store.getState().markSteered?.(tail.id);
+            store.getState().promoteQueued?.(tail.id);
+          }
+        }
+      } else {
+        // 直发：sendMessage 内部会再清空 attachments/contextRefs（保留 sticky）
+        await latestBeforeCommit.sendMessage(finalContent, allAttachments);
+      }
+
+      // ★ 发送成功后清除 PDF 页码选择
+      if (pdfRefTags && opts?.clearPdfPageRefs) {
+        opts.clearPdfPageRefs();
+      }
+
+      // 🔧 发送成功后清空模型与智能体 chips
+      if (opts?.clearSelectedModels) {
+        opts.clearSelectedModels();
+      }
+      opts?.clearSelectedAgents?.();
+    } catch (error: unknown) {
+      console.error('[useInputBarV2] Send message failed:', error);
+      // 本地回合尚未提交时恢复正文，便于重试；已 commit 则保持空输入
+      const latest = store.getState();
+      if (
+        (latest.sessionStatus === 'idle' || latest.sessionStatus === 'aborting') &&
+        !latest.inputValue.trim() &&
+        previousInput
+      ) {
+        latest.setInputValue(previousInput);
+      }
+      throw error;
+    }
+    }
+  }, [store, queueEnabled]);
+
+  // 中断流式（含外部 CLI 活跃回合）
+  const abortStream = useCallback(async () => {
+    const state = store.getState();
+    const externalThread = selectActiveExternalThreadForSession(
+      useAgentMeshStore.getState(),
+      state.sessionId,
+    );
+    if (externalThread) {
+      await agentMeshHost.interruptTurn({
+        threadId: externalThread.threadId,
+        chatSessionId: state.sessionId || externalThread.chatSessionId,
+      });
+      if (!externalThread.nativeTimelineAttached && store.getState().sessionStatus === 'streaming') {
+        if (typeof store.getState().completeStream === 'function') {
+          store.getState().completeStream('cancelled');
+        }
+        if (store.getState().sessionStatus === 'streaming') {
+          store.setState({
+            sessionStatus: 'idle',
+            currentStreamingMessageId: null,
+          });
+        }
+      }
+      return;
+    }
+
+    // 守卫检查
+    if (!state.canAbort()) {
+      console.warn('[useInputBarV2] Cannot abort: guard check failed');
+      return;
+    }
+
+    try {
+      await state.abortStream();
+    } catch (error: unknown) {
+      console.error('[useInputBarV2] Abort stream failed:', error);
+      throw error;
+    }
+  }, [store]);
+
+  // 抢占打断并发送（Steer）
+  const steerMessage = useCallback(async () => {
+    const state = store.getState();
+    const externalThread = selectActiveExternalThreadForSession(
+      useAgentMeshStore.getState(),
+      state.sessionId,
+    );
+    if (externalThread && state.inputValue.trim()) {
+      const steerText = state.inputValue.trim();
+      clearComposerDraft(state.sessionId);
+      optionsRef.current?.onClearDraft?.(state.sessionId);
+      if (state.sessionId) {
+        sessionDraftLruClearer?.(state.sessionId);
+      }
+      state.setInputValue('');
+      await agentMeshHost.steerTurn({
+        threadId: externalThread.threadId,
+        chatSessionId: state.sessionId || externalThread.chatSessionId,
+        text: steerText,
+        priority: 'correction',
+      });
+      return;
+    }
+
+    if (queueEnabled) {
+      const prevQueueLen = state.queuedMessages?.length ?? 0;
+      await sendMessage();
+      const postSendState = store.getState();
+      const queue = postSendState.queuedMessages ?? [];
+      if (queue.length <= prevQueueLen) {
+        return;
+      }
+      const newest = queue[queue.length - 1];
+      if (newest) {
+        postSendState.markSteered?.(newest.id);
+        postSendState.promoteQueued?.(newest.id);
+      }
+      if (store.getState().sessionStatus === 'streaming') {
+        try {
+          await abortStream();
+        } catch (err) {
+          console.error('[useInputBarV2] abort during steer failed:', err);
+        }
+      }
+      if (store.getState().sessionStatus === 'idle') {
+        await store.getState().maybeDequeue?.();
+      }
+      return;
+    }
+
+    if (state.sessionStatus === 'streaming' && state.canAbort()) {
+      await abortStream();
+    }
+    await sendMessage();
+  }, [store, queueEnabled, sendMessage, abortStream]);
+
+  // 添加附件
+  const addAttachment = useCallback(
+    (attachment: AttachmentMeta) => {
+      store.getState().addAttachment(attachment);
+    },
+    [store]
+  );
+
+  // 更新附件（原地更新，避免闪烁）
+  // ★ P0 契约（注入模式 SSOT）：附件与其 ContextRef 的 injectModes 必须始终一致，
+  //   且 ContextRef 上永远显式携带（后端缺省逻辑不触发）。三条同步路径：
+  //   1) updates.injectModes —— 用户在选择器中变更模式；
+  //   2) updates.resourceId —— 上传完成建立 ContextRef 关联；
+  //   3) 附件缺省 —— 兜底补写 UI 默认模式（PDF=['text'] / 图片=['image']）。
+  const updateAttachment = useCallback(
+    (attachmentId: string, updates: Partial<AttachmentMeta>) => {
+      store.getState().updateAttachment(attachmentId, updates);
+
+      // 统一读取更新后的最新状态（旧实现读更新前快照，附件刚创建时会漏同步）
+      const state = store.getState();
+      const attachment = state.attachments.find(a => a.id === attachmentId);
+      if (!attachment) return;
+
+      const modesTouched = updates.injectModes !== undefined;
+      const refLinked = updates.resourceId !== undefined;
+      if (!modesTouched && !refLinked) return;
+
+      const resourceId = updates.resourceId ?? attachment.resourceId;
+      if (!resourceId) return;
+
+      // 显式解析生效模式：用户已选则用之，否则补 UI 默认（不允许 undefined 落到后端）
+      const effectiveModes = resolveExplicitInjectModes(attachment);
+      if (!effectiveModes) return; // 非 PDF/图片附件无注入模式概念
+
+      // 附件本体缺省时回填，保持 SSOT 一致（避免 UI 读默认、快照读 undefined 的分裂）
+      if (!attachment.injectModes) {
+        state.updateAttachment(attachmentId, { injectModes: effectiveModes });
+      }
+
+      state.updateContextRefInjectModes(resourceId, {
+        image: effectiveModes.image,
+        pdf: effectiveModes.pdf,
+      });
+    },
+    [store]
+  );
+
+  // 移除附件
+  const removeAttachment = useCallback(
+    (attachmentId: string) => {
+      store.getState().removeAttachment(attachmentId);
+    },
+    [store]
+  );
+
+  // 清空附件
+  const clearAttachments = useCallback(() => {
+    store.getState().clearAttachments();
+  }, [store]);
+
+  // 设置面板状态
+  const setPanelState = useCallback(
+    (panel: keyof PanelStates, open: boolean) => {
+      store.getState().setPanelState(panel, open);
+    },
+    [store]
+  );
+
+  // 完成流式（正常结束时由外部调用，如 eventBridge）
+  const completeStream = useCallback(() => {
+    store.getState().completeStream();
+  }, [store]);
+
+  // ========== 返回 ==========
+
+  return useMemo(
+    () => ({
+      // 状态
+      inputValue,
+      canSend,
+      canSubmit,
+      canAbort,
+      isStreaming,
+      queueLength,
+      attachments,
+      panelStates,
+
+      // Actions
+      setInputValue,
+      sendMessage,
+      steerMessage,
+      abortStream,
+      addAttachment,
+      updateAttachment,
+      removeAttachment,
+      clearAttachments,
+      setPanelState,
+      completeStream,
+    }),
+    [
+      inputValue,
+      canSend,
+      canSubmit,
+      canAbort,
+      isStreaming,
+      queueLength,
+      attachments,
+      panelStates,
+      setInputValue,
+      sendMessage,
+      steerMessage,
+      abortStream,
+      addAttachment,
+      updateAttachment,
+      removeAttachment,
+      clearAttachments,
+      setPanelState,
+      completeStream,
+    ]
+  );
+}
+
+/**
+ * 创建面板互斥关闭函数
+ *
+ * 打开一个面板时关闭其他面板
+ */
+export function useTogglePanelExclusive(
+  store: StoreApi<ChatStore>,
+  currentPanel: keyof PanelStates
+) {
+  return useCallback(
+    (open: boolean) => {
+      const state = store.getState();
+
+      if (open) {
+        // 关闭其他所有面板
+        COMPOSER_PANEL_KEYS.forEach((panel) => {
+          if (panel !== currentPanel && state.panelStates[panel]) {
+            state.setPanelState(panel, false);
+          }
+        });
+      }
+
+      // 设置当前面板状态
+      state.setPanelState(currentPanel, open);
+    },
+    [store, currentPanel]
+  );
+}

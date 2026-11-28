@@ -1,0 +1,519 @@
+# Publish verified release artifacts to GitHub Release, Cloudflare R2, CDN purge, and Vercel deploy hook
+name: Publish Release (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      source_sha:
+        description: 'Immutable 40-char source commit SHA'
+        required: false
+        type: string
+        default: ''
+      tag_name:
+        description: 'Release tag (e.g. v0.20.0)'
+        required: true
+        type: string
+      version:
+        description: 'Version without v prefix (e.g. 0.20.0)'
+        required: true
+        type: string
+      android_result:
+        description: 'Android build job conclusion (success / failure / skipped / cancelled)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  R2_BUCKET: deepstudent
+  KEEP_VERSIONS: 10
+  WRANGLER_VERSION: '4.112.0'
+
+jobs:
+  publish:
+    environment: release-production
+    concurrency:
+      group: release-assets-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
+      RELEASE_WORKFLOW_SHA: ${{ github.workflow_sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup Node.js for release integrity checks
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+
+      - name: Verify tag still identifies the checked source
+        if: ${{ inputs.source_sha != '' }}
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+        run: node scripts/ci/release-contracts.mjs tag-check --tag "$RELEASE_TAG"
+
+      - name: Read release channel from tag
+        id: channel
+        run: |
+          TAG="${{ inputs.tag_name }}"
+          git fetch --no-tags --depth 1 origin "refs/tags/${TAG}" || true
+          CHANNEL=$(git show FETCH_HEAD:.release-channel 2>/dev/null | tr -d '[:space:]' || echo "stable")
+          if [[ "$CHANNEL" != "experimental" ]]; then CHANNEL="stable"; fi
+          echo "channel=${CHANNEL}" >> "$GITHUB_OUTPUT"
+          echo "Release channel: ${CHANNEL}"
+
+      - name: Resolve release state (draft-first gate)
+        id: release_state
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ inputs.tag_name }}"
+          RELEASE_ROW=$(gh api --paginate "repos/${GH_REPO}/releases" \
+            --jq ".[] | select(.tag_name == \"${TAG}\") | \"\(.id)\t\(.draft)\"" | head -1)
+
+          if [[ -z "$RELEASE_ROW" ]]; then
+            echo "::error::Release ${TAG} not found (neither draft nor published)."
+            exit 1
+          fi
+
+          RELEASE_ID="${RELEASE_ROW%%$'\t'*}"
+          IS_DRAFT="${RELEASE_ROW##*$'\t'}"
+          echo "release_id=${RELEASE_ID}" >> "$GITHUB_OUTPUT"
+          echo "is_draft=${IS_DRAFT}" >> "$GITHUB_OUTPUT"
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: artifacts
+          pattern: '{macos-*,windows-x86_64,linux-x86_64,android-arm64,release-provenance-*}'
+
+      - name: Verify all release asset identities and hashes
+        if: ${{ inputs.source_sha != '' }}
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: node scripts/ci/release-contracts.mjs artifacts-check --dir artifacts --version "$RELEASE_VERSION"
+
+      - name: Drop non-release intermediate artifacts
+        run: rm -rf artifacts/frontend-dist
+
+      - name: Preserve an already published Android supplement during desktop recovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag_name }}
+          VERSION: ${{ inputs.version }}
+          RELEASE_ID: ${{ steps.release_state.outputs.release_id }}
+        run: |
+          if [ -d artifacts/android-arm64 ]; then exit 0; fi
+          NAMES=$(gh api "repos/$GH_REPO/releases/$RELEASE_ID/assets" --jq \
+            ".[] | select(.size > 0 and (.name | endswith(\".apk\")) and (.name | contains(\"$VERSION\"))) | .name")
+          if [ -n "$NAMES" ]; then
+            test "$(printf '%s\n' "$NAMES" | wc -l | tr -d ' ')" = 1
+            gh release download "$TAG" --pattern "$NAMES" --dir artifacts/android-arm64
+          fi
+
+      - name: Normalize artifact filenames
+        run: |
+          find artifacts -type f -name '* *' | while IFS= read -r f; do
+            DIR=$(dirname "$f")
+            OLD=$(basename "$f")
+            NEW=$(echo "$OLD" | tr ' ' '.')
+            mv "$f" "$DIR/$NEW"
+            echo "  Renamed: $OLD -> $NEW"
+          done
+
+      - name: Validate release manifest and generate latest.json (fail-closed)
+        id: manifest
+        env:
+          ANDROID_RESULT: ${{ inputs.android_result }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ inputs.version }}"
+          REPO="${{ github.repository }}"
+          TAG="${{ inputs.tag_name }}"
+          DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          CHANNEL="${{ steps.channel.outputs.channel }}"
+          RELEASE_ID="${{ steps.release_state.outputs.release_id }}"
+          NOTES=$(gh api "repos/${REPO}/releases/${RELEASE_ID}" --jq '.body // ""' 2>/dev/null || echo "")
+          if [ -z "$NOTES" ]; then
+            NOTES="Deep Student v${VERSION}"
+          fi
+
+          FAILURES_FILE=$(mktemp)
+          fail() {
+            echo "::error::manifest: $1" >&2
+            echo "$1" >> "$FAILURES_FILE"
+          }
+
+          find_exactly_one() {
+            local DIR="$1" PATTERN="$2" LABEL="$3"
+            local MATCHES COUNT FILE NAME
+            MATCHES=$(find "$DIR" -name "$PATTERN" ! -name "*.sig" 2>/dev/null | sort)
+            COUNT=$(printf '%s' "$MATCHES" | grep -c . || true)
+            if [[ "$COUNT" -eq 0 ]]; then
+              fail "${LABEL}: no file matching '${PATTERN}' under ${DIR}"
+              return 1
+            elif [[ "$COUNT" -gt 1 ]]; then
+              fail "${LABEL}: ambiguous — ${COUNT} files match '${PATTERN}' under ${DIR}"
+              return 1
+            fi
+            FILE=$(echo "$MATCHES" | head -1)
+            NAME=$(basename "$FILE")
+            if [[ "$NAME" != *"$VERSION"* ]]; then
+              fail "${LABEL}: filename '${NAME}' does not contain version ${VERSION}"
+              return 1
+            fi
+            if [[ "$NAME" == *" "* ]] || [[ ! -s "$FILE" ]]; then
+              fail "${LABEL}: invalid filename or empty file '${NAME}'"
+              return 1
+            fi
+            printf '%s' "$FILE"
+          }
+
+          check_updater_sig() {
+            local ARCHIVE="$1" LABEL="$2"
+            local SIG="${ARCHIVE}.sig"
+            if [[ ! -s "$SIG" ]]; then
+              fail "${LABEL}: updater signature missing or empty: $(basename "$ARCHIVE").sig"
+              return 1
+            fi
+            if ! tr -d '\r\n' < "$SIG" | base64 -d > /dev/null 2>&1; then
+              fail "${LABEL}: updater signature is not valid base64: $(basename "$SIG")"
+              return 1
+            fi
+            local SIG_LEN
+            SIG_LEN=$(tr -d '\r\n' < "$SIG" | wc -c | tr -d ' ')
+            if [[ "$SIG_LEN" -lt 100 ]]; then
+              fail "${LABEL}: updater signature suspiciously short (${SIG_LEN} chars): $(basename "$SIG")"
+              return 1
+            fi
+            printf '%s' "$SIG"
+          }
+
+          PLATFORMS="{}"
+          add_platform() {
+            local KEY="$1" ARCHIVE="$2" SIG_FILE="$3"
+            local NAME SIGNATURE
+            NAME=$(basename "$ARCHIVE")
+            SIGNATURE=$(cat "$SIG_FILE")
+            PLATFORMS=$(echo "$PLATFORMS" | jq \
+              --arg url "https://github.com/$REPO/releases/download/$TAG/$NAME" \
+              --arg sig "$SIGNATURE" \
+              --arg key "$KEY" \
+              '. + {($key): {"url": $url, "signature": $sig}}')
+          }
+
+          DIR="artifacts/macos-aarch64-apple-darwin"
+          [[ -d "$DIR" ]] || fail "darwin-aarch64: artifact directory missing: ${DIR}"
+          if [[ -d "$DIR" ]]; then
+            TAR=$(find_exactly_one "$DIR" "*_aarch64.app.tar.gz" "darwin-aarch64 updater archive") || true
+            if [[ -n "${TAR:-}" ]]; then
+              SIG=$(check_updater_sig "$TAR" "darwin-aarch64") || true
+              if [[ -n "${SIG:-}" ]]; then add_platform "darwin-aarch64" "$TAR" "$SIG"; fi
+            fi
+            find_exactly_one "$DIR" "*.dmg" "darwin-aarch64 dmg installer" > /dev/null || true
+          fi
+
+          DIR="artifacts/macos-x86_64-apple-darwin"
+          [[ -d "$DIR" ]] || fail "darwin-x86_64: artifact directory missing: ${DIR}"
+          if [[ -d "$DIR" ]]; then
+            TAR=$(find_exactly_one "$DIR" "*_x86_64.app.tar.gz" "darwin-x86_64 updater archive") || true
+            if [[ -n "${TAR:-}" ]]; then
+              SIG=$(check_updater_sig "$TAR" "darwin-x86_64") || true
+              if [[ -n "${SIG:-}" ]]; then add_platform "darwin-x86_64" "$TAR" "$SIG"; fi
+            fi
+            find_exactly_one "$DIR" "*.dmg" "darwin-x86_64 dmg installer" > /dev/null || true
+          fi
+
+          DIR="artifacts/windows-x86_64"
+          [[ -d "$DIR" ]] || fail "windows-x86_64: artifact directory missing: ${DIR}"
+          if [[ -d "$DIR" ]]; then
+            EXE=$(find_exactly_one "$DIR" "*-setup.exe" "windows-x86_64 NSIS installer") || true
+            if [[ -n "${EXE:-}" ]]; then
+              SIG=$(check_updater_sig "$EXE" "windows-x86_64") || true
+              if [[ -n "${SIG:-}" ]]; then add_platform "windows-x86_64" "$EXE" "$SIG"; fi
+            fi
+          fi
+
+          DIR="artifacts/linux-x86_64"
+          [[ -d "$DIR" ]] || fail "linux-x86_64: artifact directory missing: ${DIR}"
+          if [[ -d "$DIR" ]]; then
+            APPIMAGE=$(find_exactly_one "$DIR" "*_x86_64.AppImage" "linux-x86_64 updater AppImage") || true
+            if [[ -n "${APPIMAGE:-}" ]]; then
+              SIG=$(check_updater_sig "$APPIMAGE" "linux-x86_64") || true
+              if [[ -n "${SIG:-}" ]]; then add_platform "linux-x86_64" "$APPIMAGE" "$SIG"; fi
+            fi
+            find_exactly_one "$DIR" "*.deb" "linux-x86_64 deb" > /dev/null || true
+          fi
+
+          ANDROID_STATUS=""
+          APK=$(find artifacts/android-arm64 -name "*.apk" 2>/dev/null | head -1 || true)
+          if [[ -n "$APK" ]]; then
+            APK_NAME=$(basename "$APK")
+            if [[ "$APK_NAME" != *"$VERSION"* ]] || [[ ! -s "$APK" ]]; then
+              fail "android: invalid APK '${APK_NAME}'"
+            else
+              ANDROID_STATUS="available"
+            fi
+          else
+            case "${ANDROID_RESULT}" in
+              success)           fail "android: build reported success but no APK artifact found (android-arm64)" ;;
+              failure)           ANDROID_STATUS="failed-pending-rebuild" ;;
+              cancelled|skipped) ANDROID_STATUS="skipped" ;;
+              *)                 ANDROID_STATUS="absent" ;;
+            esac
+          fi
+
+          for KEY in darwin-aarch64 darwin-x86_64 windows-x86_64 linux-x86_64; do
+            if [[ "$(echo "$PLATFORMS" | jq --arg k "$KEY" 'has($k)')" != "true" ]]; then
+              fail "latest.json is missing required platform entry: ${KEY}"
+            fi
+          done
+
+          FAILURES=$(grep -c . "$FAILURES_FILE" || true)
+          if [[ "$FAILURES" -gt 0 ]]; then
+            echo "::error::Release manifest validation failed with ${FAILURES} error(s) — refusing to publish (release stays draft)."
+            exit 1
+          fi
+
+          jq -n \
+            --arg version "$VERSION" \
+            --arg notes "$NOTES" \
+            --arg pub_date "$DATE" \
+            --arg channel "$CHANNEL" \
+            --arg android_status "$ANDROID_STATUS" \
+            --argjson platforms "$PLATFORMS" \
+            '{version: $version, notes: $notes, pub_date: $pub_date, channel: $channel,
+              platforms: $platforms, android: {status: $android_status}}' \
+            > latest.json
+
+          echo "android_status=${ANDROID_STATUS}" >> "$GITHUB_OUTPUT"
+          cat latest.json
+
+      - name: Collect release files
+        run: |
+          mkdir -p release-files
+          cp latest.json release-files/
+          find artifacts -name "*.app.tar.gz" -exec cp {} release-files/ \;
+          find artifacts -name "*.app.tar.gz.sig" -exec cp {} release-files/ \;
+          find artifacts -name "*.dmg" -exec cp {} release-files/ \;
+          find artifacts -name "*.exe" -exec cp {} release-files/ \;
+          find artifacts -name "*.exe.sig" -exec cp {} release-files/ \;
+          find artifacts -name "*.AppImage" -exec cp {} release-files/ \;
+          find artifacts -name "*.AppImage.sig" -exec cp {} release-files/ \;
+          find artifacts -name "*.deb" -exec cp {} release-files/ \;
+          find artifacts -name "*.apk" -exec cp {} release-files/ \;
+          find release-files -maxdepth 1 -type f -printf '%f\n' | sort > expected-assets.txt
+          ls -lh release-files/
+
+      - name: Resolve monotonic updater pointer policy
+        id: pointer
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+        run: |
+          CURRENT="$RUNNER_TEMP/current-r2-latest.json"
+          KEY="releases/latest.json"
+          if [ "$CHANNEL" = "experimental" ]; then
+            npx --yes "wrangler@${WRANGLER_VERSION}" r2 object get "${R2_BUCKET}/releases/experimental/latest.json" --file "$CURRENT" --remote 2>/dev/null || \
+              npx --yes "wrangler@${WRANGLER_VERSION}" r2 object get "${R2_BUCKET}/${KEY}" --file "$CURRENT" --remote 2>/dev/null || true
+          else
+            npx --yes "wrangler@${WRANGLER_VERSION}" r2 object get "${R2_BUCKET}/${KEY}" --file "$CURRENT" --remote 2>/dev/null || true
+          fi
+          if [ -s "$CURRENT" ]; then
+            node scripts/ci/release-contracts.mjs pointer-check --file "$CURRENT" --version "$RELEASE_VERSION"
+          else
+            echo "::notice::No existing ${KEY} on R2 (bootstrapping channel); proceeding with pointer update=true"
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Recheck tag before modifying release assets
+        if: ${{ inputs.source_sha != '' }}
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+        run: node scripts/ci/release-contracts.mjs tag-check --tag "$RELEASE_TAG"
+
+      - name: Upload assets to GitHub Release (draft-safe, idempotent)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${{ inputs.tag_name }}"
+          gh release upload "${TAG}" release-files/* --clobber
+
+      - name: Upload to Cloudflare R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN not configured"
+            exit 1
+          fi
+
+          TAG="${{ inputs.tag_name }}"
+          FAILED_FILES=""
+          for FILE in release-files/*; do
+            NAME=$(basename "$FILE")
+            [ "$NAME" = "latest.json" ] && continue
+            case "$NAME" in
+              *.sig)  CT="application/pgp-signature" ;;
+              *.dmg)  CT="application/x-apple-diskimage" ;;
+              *.deb)  CT="application/vnd.debian.binary-package" ;;
+              *.apk)  CT="application/vnd.android.package-archive" ;;
+              *)      CT="application/octet-stream" ;;
+            esac
+            if ! bash scripts/ci/r2-put.sh \
+              "${R2_BUCKET}/releases/${TAG}/${NAME}" \
+              "$FILE" \
+              "$CT" \
+              "public, max-age=31536000, immutable"; then
+              FAILED_FILES="${FAILED_FILES}${NAME}\n"
+            fi
+          done
+          if [ -n "$FAILED_FILES" ]; then
+            printf "%b" "$FAILED_FILES"
+            exit 1
+          fi
+
+      - name: Verify uploaded assets against expected manifest (fail-closed)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RELEASE_ID="${{ steps.release_state.outputs.release_id }}"
+          gh api --paginate "repos/${GH_REPO}/releases/${RELEASE_ID}/assets" \
+            --jq '.[] | select(.size > 0) | .name' | sort > uploaded-assets.txt
+          MISSING=$(comm -23 expected-assets.txt uploaded-assets.txt)
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing or empty assets on GitHub Release:"
+            echo "$MISSING"
+            exit 1
+          fi
+
+      - name: Recheck source identity before making a draft public
+        if: ${{ inputs.source_sha != '' }}
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+        run: node scripts/ci/release-contracts.mjs tag-check --tag "$RELEASE_TAG"
+
+      - name: Publish release (flip draft -> published, one-shot)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+        run: |
+          RELEASE_ID="${{ steps.release_state.outputs.release_id }}"
+          IS_DRAFT="${{ steps.release_state.outputs.is_draft }}"
+          if [[ "$IS_DRAFT" != "true" ]]; then
+            echo "Release already published — assets refreshed in place"
+            exit 0
+          fi
+          PRERELEASE=false
+          if [ "$CHANNEL" = "experimental" ]; then
+            PRERELEASE=true
+          fi
+          gh api --method PATCH "repos/${GH_REPO}/releases/${RELEASE_ID}" \
+            -F draft=false \
+            -F prerelease="$PRERELEASE" \
+            -f make_latest=legacy > /dev/null
+
+      - name: Generate R2 latest.json
+        if: ${{ steps.pointer.outputs.update == 'true' }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+        run: |
+          TAG="${{ inputs.tag_name }}"
+          R2_BASE="https://download.deepstudent.cn/releases/${TAG}"
+          ANDROID_STATUS="${{ steps.manifest.outputs.android_status }}"
+          APK_URL=""
+          if [ "$ANDROID_STATUS" = "available" ]; then
+            APK_NAME=$(find release-files -maxdepth 1 -name '*.apk' -printf '%f\n' | sort | head -1)
+            APK_URL="${R2_BASE}/${APK_NAME}"
+          fi
+
+          jq --arg base "$R2_BASE" --arg apk "$APK_URL" '
+            .platforms |= with_entries(
+              .value.url = ($base + "/" + (.value.url | split("/") | last))
+            )
+            | if $apk != "" then .apk_url = $apk | .android.url = $apk else . end
+          ' latest.json > r2-latest.json
+
+          cat r2-latest.json
+          if [ "$CHANNEL" = "experimental" ]; then
+            bash scripts/ci/r2-put.sh \
+              "${R2_BUCKET}/releases/experimental/latest.json" \
+              "r2-latest.json" \
+              "application/json" \
+              "public, max-age=300"
+          fi
+          bash scripts/ci/r2-put.sh \
+            "${R2_BUCKET}/releases/latest.json" \
+            "r2-latest.json" \
+            "application/json" \
+            "public, max-age=300"
+
+      - name: Purge Cloudflare CDN cache
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+        run: |
+          TAG="${{ inputs.tag_name }}"
+          BASE_URL="https://download.deepstudent.cn/releases/${TAG}"
+          {
+            for FILE in release-files/*; do
+              echo "${BASE_URL}/$(basename "$FILE")"
+            done
+            echo "https://download.deepstudent.cn/releases/latest.json"
+            if [ "$CHANNEL" = "experimental" ]; then
+              echo "https://download.deepstudent.cn/releases/experimental/latest.json"
+            fi
+          } > /tmp/purge-urls.txt
+          bash scripts/ci/purge-cdn.sh /tmp/purge-urls.txt
+
+      - name: Cleanup old R2 versions
+        continue-on-error: true
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash scripts/ci/r2-cleanup-old-versions.sh
+
+      - name: Trigger website rebuild
+        continue-on-error: true
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK not configured, skipping"
+            exit 0
+          fi
+          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" || true
+
+      - name: Sync autorelease label
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ inputs.version }}"
+          PR_NUM=$(gh pr list --state merged --label "autorelease: pending" \
+            --json number,title \
+            --jq ".[] | select(.title | test(\"release ${VERSION}\")) | .number" \
+            | head -1 || true)
+          if [[ -n "$PR_NUM" ]]; then
+            gh pr edit "$PR_NUM" --remove-label "autorelease: pending" --add-label "autorelease: tagged" || true
+          fi

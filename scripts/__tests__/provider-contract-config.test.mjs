@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const testDir = dirname(fileURLToPath(import.meta.url));
+const projectRoot = join(testDir, '..', '..');
+
+function read(relativePath) {
+  return readFileSync(join(projectRoot, relativePath), 'utf8');
+}
+
+function yamlTopLevelSection(source, key, indent = 2) {
+  const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const heading = new RegExp(`^ {${indent}}${escapedKey}:[ \\t]*$`, 'm');
+  const match = heading.exec(source);
+  assert.ok(match, `missing YAML section: ${key}`);
+  const remainder = source.slice(match.index + match[0].length);
+  const next = remainder.search(new RegExp(`^ {${indent}}[A-Za-z0-9_-]+:\\s*$`, 'm'));
+  return next === -1 ? remainder : remainder.slice(0, next);
+}
+
+test('provider contract is a fixed fail-closed CI job', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  const jobs = yamlTopLevelSection(workflow, 'jobs', 0);
+  const job = yamlTopLevelSection(jobs, 'provider-contract');
+
+  // 2026-09-06 matrix 拆分（603eba83c）：单 job 串行三 provider 墙钟 60-120min
+  // 是 runner 回收的最大目标，拆为 webdav/s3/ftp 三并行 job，fail-fast: false
+  // 保证单 provider 被回收不拖累其他两家。fail-closed 语义不变。
+  assert.match(job, /^\s{4}name: Cloud Provider Contract Gate \(\$\{\{ matrix\.provider \}\}\)$/m);
+  assert.doesNotMatch(job, /continue-on-error:/);
+  assert.match(job, /fail-fast: false/);
+  assert.match(job, /provider: \[webdav, s3, ftp\]/);
+  assert.match(job, /DS_SYNC_TEST_DOCKER: '1'/);
+  assert.match(job, /config --images > "\$IMAGES_FILE"/);
+  assert.match(job, /provider contract images must not use mutable latest tags/i);
+  // 按 matrix provider 只起本家服务并查本家健康（s3 → minio + minio-init 建桶）
+  assert.match(job, /up --detach --build --wait --wait-timeout 180 "\$\{SERVICES\[@\]\}"/);
+  assert.match(job, /for service in "\$\{SERVICES\[@\]\}"; do/);
+  assert.match(job, /State\.Health\.Status.*healthy/);
+
+  assert.match(job, /needs: \[changes\]/);
+  assert.ok(job.includes('host/plugins/sync-providers/tests/sync_provider_contract.test.ts'));
+  assert.ok(job.includes("-t '${{ matrix.provider }}_'"));
+  // 名称过滤匹配不到用例或整组被跳过时不得算通过
+  assert.match(job, /numPassedTests > 0/);
+  assert.doesNotMatch(job, /cargo|rustc/i);
+  assert.match(job, /set -euo pipefail/);
+});
+
+test('CI has no Rust toolchain steps', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  assert.doesNotMatch(workflow, /cargo|rust-toolchain|setup-linux-rust|src-tauri|sccache/i);
+});
+
+test('provider gate reserves setup time without extending test execution', () => {
+  const jobs = yamlTopLevelSection(read('.github/workflows/ci.yml'), 'jobs', 0);
+  const job = yamlTopLevelSection(jobs, 'provider-contract');
+
+  assert.match(job, /^ {4}timeout-minutes: 45$/m);
+  assert.match(job, /name: Execute provider contract tests\n {8}timeout-minutes: 15\n/);
+});
+
+test('canonical provider composition pins all services with healthchecks', () => {
+  const compose = read('scripts/ci/sync-test/docker-compose.yml');
+  const minioDockerfile = read('scripts/ci/sync-test/Dockerfile.minio-tool');
+  const minio = yamlTopLevelSection(compose, 'minio');
+  const webdav = yamlTopLevelSection(compose, 'webdav');
+  const ftp = yamlTopLevelSection(compose, 'ftp');
+
+  assert.match(minio, /dockerfile: scripts\/ci\/sync-test\/Dockerfile\.minio-tool/);
+  assert.match(minio, /image: deep-student-sync-test-minio:RELEASE\.[^\s]+/);
+  assert.match(minio, /healthcheck:/);
+  assert.match(minio, /\/minio\/health\/live/);
+  assert.match(minioDockerfile, /FROM alpine:3\.22\.1@sha256:[a-f0-9]{64} AS minio-amd64/);
+  assert.match(minioDockerfile, /FROM alpine:3\.22\.1@sha256:[a-f0-9]{64} AS minio-arm64/);
+  assert.equal((minioDockerfile.match(/ADD --checksum=sha256:[a-f0-9]{64}/g) ?? []).length, 4);
+  assert.match(minioDockerfile, /FROM minio-\$\{TARGETARCH\}/);
+
+  assert.match(webdav, /image: bytemark\/webdav:2\.4/);
+  assert.match(webdav, /healthcheck:/);
+  assert.match(webdav, /wget .*127\.0\.0\.1/);
+
+  assert.match(ftp, /image: deep-student-sync-test-ftp:pyftpdlib-2\.2\.0/);
+  assert.match(ftp, /healthcheck:/);
+  assert.match(ftp, /socket\.create_connection/);
+
+  assert.doesNotMatch(compose, /image:\s+\S+:latest(?:\s|$)/);
+  for (const port of ['9000', '9001', '8080', '2121']) {
+    assert.match(compose, new RegExp(String.raw`"127\.0\.0\.1:${port}:`));
+  }
+});
+
+
+// A fixture that only comes up locally is worthless as a pre-CI signal, so the
+// npm scripts must drive the same file and the same startup sequence as the gate.
+test('local cloud fixture scripts match the CI provider contract sequence', () => {
+  const { scripts } = JSON.parse(read('package.json'));
+  const up = scripts['test:sync-env:up'];
+  const down = scripts['test:sync-env:down'];
+
+  for (const script of [up, down]) {
+    assert.match(script, /-f \.\/scripts\/ci\/sync-test\/docker-compose\.yml/);
+    assert.doesNotMatch(script, /dstu-test\/docker\/docker-compose\.sync-test\.yml/);
+  }
+
+  assert.match(up, /up --detach --build --wait --wait-timeout 180 minio webdav ftp/);
+  assert.match(up, /run --rm minio-init/);
+  assert.match(down, /down --volumes --remove-orphans/);
+});
+
+test('canonical composition pins the compose project name', () => {
+  assert.match(read('scripts/ci/sync-test/docker-compose.yml'), /^name: deep-student-sync-test$/m);
+});

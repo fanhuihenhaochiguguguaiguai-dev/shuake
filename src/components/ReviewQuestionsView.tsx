@@ -1,0 +1,993 @@
+/**
+ * 错题本视图 - 简洁风格
+ */
+
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { cn } from '@/lib/utils';
+import { CustomScrollArea } from './custom-scroll-area';
+import { DsButton } from '@/components/ui/DsButton';
+import { Input } from '@/components/ui/shad/Input';
+import {
+  BookOpen,
+  Cards,
+  Check,
+  MagnifyingGlass,
+  Play,
+  X,
+  CaretRight as CaretRight,
+  Trash as Trash,
+  ArrowsClockwise as ArrowClockwise,
+  Lightning as Lightning,
+  Trophy as Award,
+} from '@phosphor-icons/react';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { getReviewQuestionTypeMeta } from '@/components/review/reviewQuestionTypeMeta';
+import { ERROR_CAUSE_STYLE, getErrorCauses } from '@/components/review/errorCauses';
+import { showGlobalNotification } from '@/components/UnifiedNotification';
+import { generateCardsFromText } from '@/features/anki/generateCardsFromText';
+import { CardMathText } from '@/features/flashcards/cardMathPreview';
+import { useMotionPresence } from '@/hooks/useMotionPresence';
+import { practiceAnswerText } from '@/components/practice/practiceAnswerText';
+import { useTranslation, Trans } from 'react-i18next';
+import type { Question, QuestionBankStats, Difficulty } from '@/api/questionBankApi';
+import './ReviewQuestionsView.css';
+
+/** 错题排序方式：默认（题目顺序）/ 错误次数 / 最近错误 */
+type ReviewSortBy = 'default' | 'errors' | 'recent';
+
+/** 把选中的错题整理成制卡素材：题干 + 我的答案 + 正确答案 + 解析 */
+function buildCardSourceFromQuestions(
+  questions: Question[],
+  labels: {
+    question: string;
+    myAnswer: string;
+    correctAnswer: string;
+    explanation: string;
+    noAnswer: string;
+  },
+): string {
+  return questions
+    .map((question, index) => {
+      const lines = [
+        `${index + 1}. ${labels.question}: ${question.content || question.ocrText || ''}`.trim(),
+        `${labels.myAnswer}: ${question.userAnswer?.trim() || labels.noAnswer}`,
+        `${labels.correctAnswer}: ${question.answer?.trim() || ''}`.trim(),
+      ];
+      if (question.explanation?.trim()) {
+        lines.push(`${labels.explanation}: ${question.explanation.trim()}`);
+      }
+      return lines.join('\n');
+    })
+    .join('\n\n');
+}
+
+export interface ReviewQuestionsViewProps {
+  /** 所有题目（组件内部会过滤出 review 状态的） */
+  questions: Question[];
+  /** 统计信息 */
+  stats?: QuestionBankStats;
+  /** 点击题目进入练习 */
+  onQuestionClick?: (index: number) => void;
+  /** 开始复习（进入 review_first 练习模式） */
+  onStartReview?: () => void;
+  /** 重置题目进度（将 review 状态重置为 new） */
+  onResetProgress?: (questionIds: string[]) => Promise<void>;
+  /** 删除题目 */
+  onDelete?: (questionIds: string[]) => Promise<void>;
+  className?: string;
+}
+
+const DIFFICULTY_CONFIG: Record<Difficulty, { color: string }> = {
+  easy: { color: 'text-success' },
+  medium: { color: 'text-warning' },
+  hard: { color: 'text-destructive/80' },
+  very_hard: { color: 'text-destructive' },
+};
+
+const DIFFICULTY_ORDER: readonly Difficulty[] = ['easy', 'medium', 'hard', 'very_hard'];
+
+/** 展开错题对比时，将客观题选项字母或结构化作答还原为学生易读文本 */
+function formatMistakeAnswerDisplay(
+  question: Question,
+  raw: string | null | undefined,
+  trueFalseLabels: { true: string; false: string },
+): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '';
+  if (question.questionType === 'true_false' && (trimmed === 'true' || trimmed === 'false')) {
+    return trueFalseLabels[trimmed];
+  }
+  if (question.options && question.options.length > 0) {
+    const normalizedKeys = trimmed
+      .toUpperCase()
+      .replace(/[,，\s]+/g, '')
+      .split('');
+    const matched = question.options.filter((opt) =>
+      normalizedKeys.includes(opt.key.toUpperCase()),
+    );
+    if (matched.length > 0 && matched.length === normalizedKeys.length) {
+      return matched.map((opt) => `${opt.key}. ${opt.content}`).join('\n');
+    }
+  }
+  return practiceAnswerText(question, trimmed);
+}
+
+/**
+ * 错题统计卡片（难度分布胶囊支持点击筛选）
+ */
+const ReviewStatsCard: React.FC<{
+  reviewQuestions: Question[];
+  totalQuestions: number;
+  stats?: QuestionBankStats;
+  difficultyFilter?: Difficulty | 'all';
+  onDifficultyToggle?: (difficulty: Difficulty) => void;
+}> = ({ reviewQuestions, stats, difficultyFilter = 'all', onDifficultyToggle }) => {
+  const { t } = useTranslation(['review', 'practice']);
+  // 计算复习相关统计
+  const reviewCount = reviewQuestions.length;
+  const totalAttempts = reviewQuestions.reduce((sum, q) => sum + (q.attemptCount || 0), 0);
+  const avgAttempts = reviewCount > 0 ? (totalAttempts / reviewCount).toFixed(1) : '0';
+  
+  // 按难度分组
+  const byDifficulty = useMemo(() => {
+    const counts: Record<string, number> = { easy: 0, medium: 0, hard: 0, very_hard: 0, unknown: 0 };
+    reviewQuestions.forEach(q => {
+      const diff = q.difficulty || 'unknown';
+      counts[diff] = (counts[diff] || 0) + 1;
+    });
+    return counts;
+  }, [reviewQuestions]);
+
+  // 计算复习进度（已掌握 / (已掌握 + 待复习)）
+  const masteredCount = stats?.mastered || 0;
+  const progressPercent = (masteredCount + reviewCount) > 0 
+    ? (masteredCount / (masteredCount + reviewCount)) * 100 
+    : 100;
+
+  const dotClass: Record<Difficulty, string> = {
+    easy: 'bg-success',
+    medium: 'bg-warning',
+    hard: 'bg-destructive/80',
+    very_hard: 'bg-destructive',
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {/* 待复习数：6px 语义圆点 + font-mono tabular-nums */}
+        <div className="inline-flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+          <span className="font-mono font-semibold tabular-nums text-warning">{reviewCount}</span>
+          <span className="text-muted-foreground">{t('review:questions.toReview')}</span>
+        </div>
+
+        {/* 已掌握 */}
+        <div className="inline-flex items-center gap-1">
+          <span className="font-mono font-medium tabular-nums text-success">{masteredCount}</span>
+          <span className="text-muted-foreground">{t('review:questions.mastered')}</span>
+        </div>
+
+        {/* 平均尝试 */}
+        <div className="hidden text-muted-foreground sm:inline-flex sm:items-center">
+          <Trans i18nKey="review:questions.avgAttempts" values={{ count: avgAttempts }} components={{ bold: <span className="font-mono font-medium tabular-nums text-foreground" /> }} />
+        </div>
+
+        {/* 掌握率 */}
+        <div className="inline-flex items-center gap-1">
+          <span className="font-mono font-medium tabular-nums">{Math.round(progressPercent)}%</span>
+          <span className="text-muted-foreground">{t('review:questions.masteryRate')}</span>
+        </div>
+      </div>
+
+      {/* 难度分布 - 可交互快速筛选胶囊 */}
+      {reviewCount > 0 && (
+        <div className="hidden md:flex items-center gap-1 font-mono text-xs tabular-nums">
+          {DIFFICULTY_ORDER.map((diff) => {
+            const count = byDifficulty[diff] ?? 0;
+            const active = difficultyFilter === diff;
+            if (count <= 0 && !active) return null;
+            return (
+              <DsButton
+                key={diff}
+                variant="ghost"
+                size="sm"
+                aria-pressed={active}
+                onClick={() => onDifficultyToggle?.(diff)}
+                className={cn(
+                  '!h-6 !px-2 !py-0 !rounded-pill gap-1 text-xs transition-colors motion-reduce:transition-none',
+                  DIFFICULTY_CONFIG[diff].color,
+                  active ? 'bg-foreground/[0.08] ring-1 ring-border font-semibold' : 'hover:bg-foreground/[0.04]',
+                )}
+              >
+                <span className={cn('h-1.5 w-1.5 rounded-full', dotClass[diff])} aria-hidden="true" />
+                <span className="font-sans text-2xs">{t(`review:questions.difficulty.${diff}`)}</span>
+                <span>{count}</span>
+              </DsButton>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/**
+ * 错题卡片
+ *
+ * 行点击内联展开「我的答案 vs 正确答案」对比 + 快速重做入口（无弹窗）。
+ */
+const ReviewQuestionCard: React.FC<{
+  question: Question;
+  originalIndex: number;
+  isSelected: boolean;
+  isExpanded: boolean;
+  onSelect: (selected: boolean) => void;
+  onToggleExpand: () => void;
+  onRedo?: () => void;
+}> = ({ question, originalIndex, isSelected, isExpanded, onSelect, onToggleExpand, onRedo }) => {
+  const { t } = useTranslation(['review', 'practice']);
+  const presence = useMotionPresence(isExpanded, { exitMs: 200, enter: 'transition' });
+  const attemptCount = question.attemptCount || 0;
+  const correctCount = question.correctCount || 0;
+  const errorRate = attemptCount > 0 ? ((attemptCount - correctCount) / attemptCount * 100).toFixed(0) : '100';
+  const typeMeta = getReviewQuestionTypeMeta(question.questionType);
+  const TypeIcon = typeMeta.Icon;
+  const errorCauses = useMemo(() => getErrorCauses(question), [question]);
+  
+  // 格式化最后尝试时间
+  const lastAttemptText = useMemo(() => {
+    if (!question.lastAttemptAt) return t('review:questions.neverPracticed');
+    const date = new Date(question.lastAttemptAt);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return t('review:questions.today');
+    if (diffDays === 1) return t('review:questions.yesterday');
+    if (diffDays < 7) return t('review:questions.daysAgo', { count: diffDays });
+    if (diffDays < 30) return t('review:questions.weeksAgo', { count: Math.floor(diffDays / 7) });
+    return t('review:questions.monthsAgo', { count: Math.floor(diffDays / 30) });
+  }, [question.lastAttemptAt, t]);
+
+  const [explanationExpanded, setExplanationExpanded] = useState(false);
+  const trueFalseLabels = useMemo(
+    () => ({ true: t('practice:batch.true'), false: t('practice:batch.false') }),
+    [t],
+  );
+  const formattedUserAnswer = useMemo(
+    () => formatMistakeAnswerDisplay(question, question.userAnswer, trueFalseLabels),
+    [question, trueFalseLabels],
+  );
+  const formattedCorrectAnswer = useMemo(
+    () => formatMistakeAnswerDisplay(question, question.answer, trueFalseLabels),
+    [question, trueFalseLabels],
+  );
+  const hasUserAnswer = Boolean(formattedUserAnswer);
+  const stemText = question.content || question.ocrText || '';
+  const explanationText = question.explanation?.trim() || '';
+  const isLongExplanation = explanationText.length > 220 || explanationText.split('\n').length > 4;
+
+  return (
+    <div
+      className={cn(
+        'rounded-lg border border-transparent transition-colors motion-reduce:transition-none',
+        // 长列表渲染优化：视口外卡片跳过渲染（记忆上次尺寸避免滚动条跳动）
+        '[content-visibility:auto] [contain-intrinsic-size:auto_52px]',
+        isSelected && 'bg-warning/10 border-warning/25',
+        !isSelected && isExpanded && 'bg-muted/35 border-border/45',
+        !isSelected && !isExpanded && 'hover:bg-accent/70 hover:border-border/35'
+      )}
+    >
+      <div className="group flex items-center gap-2 px-2 py-1.5 [@media(pointer:coarse)]:min-h-11">
+        {/* 复选框：触控命中区 ≥44px（coarse 指针，含平板），视觉盒保持 16px */}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isSelected}
+          aria-label={t('review:questions.selectQuestion', { label: question.questionLabel || `Q${originalIndex + 1}` })}
+          className="flex h-6 w-6 shrink-0 items-center justify-center [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:-my-2 [@media(pointer:coarse)]:-ml-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(!isSelected);
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex h-4 w-4 items-center justify-center rounded-sm border transition-colors',
+              isSelected
+                ? 'border-warning bg-warning text-warning-foreground'
+                : 'border-muted-foreground/40 text-transparent hover:border-warning'
+            )}
+          >
+            {isSelected && <Check size={10} />}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleExpand}
+          aria-expanded={isExpanded}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+        >
+          {/* 题号 */}
+          <span className="w-10 shrink-0 font-mono text-sm font-medium tabular-nums text-muted-foreground">
+            {question.questionLabel || `Q${originalIndex + 1}`}
+          </span>
+          {/* 题型（穷举映射，含新题型；窄屏仅图标） */}
+          <span
+            className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+            title={t(typeMeta.labelKey)}
+          >
+            <TypeIcon size={13} />
+            <span className="hidden md:inline">{t(typeMeta.labelKey)}</span>
+          </span>
+          {/* 难度指示器 */}
+          {question.difficulty && (
+            <span className={cn('shrink-0 text-xs font-medium', DIFFICULTY_CONFIG[question.difficulty].color)}>
+              {t(`review:questions.difficulty.${question.difficulty}`)}
+            </span>
+          )}
+
+          {/* 题目内容 */}
+          <p className="rqv-math flex-1 truncate text-sm text-foreground/80">
+            {stemText ? <CardMathText text={stemText} inline /> : t('review:questions.noContent')}
+          </p>
+
+          {/* 错因标签（首个；完整列表见展开明细） */}
+          {errorCauses.length > 0 && (
+            <span
+              className={cn(
+                'hidden sm:inline-flex shrink-0 items-center rounded-pill px-1.5 py-0.5 text-2xs font-medium',
+                ERROR_CAUSE_STYLE[errorCauses[0]]
+              )}
+            >
+              {t(`review:questions.errorCause.${errorCauses[0]}`)}
+            </span>
+          )}
+
+          {/* 统计信息 */}
+          <div className="flex shrink-0 items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground">
+            <span>{t('review:questions.attemptCount', { count: attemptCount })}</span>
+            <span className="font-medium text-destructive">{errorRate}%</span>
+            <span className="hidden font-sans sm:inline">{lastAttemptText}</span>
+          </div>
+
+          <CaretRight
+            size={16}
+            className={cn(
+              'shrink-0 transition-transform duration-200 ease-standard motion-reduce:transition-none',
+              isExpanded
+                ? 'rotate-90 text-muted-foreground/60'
+                : 'text-muted-foreground/0 group-hover:text-muted-foreground/60 [@media(pointer:coarse)]:text-muted-foreground/40'
+            )}
+          />
+        </button>
+      </div>
+
+      {/* 内联展开：我的答案 vs 正确答案对比 + 快速重做（grid-rows 平滑展开/收起动画） */}
+      {presence.mounted && (
+        <div
+          aria-hidden={presence.exiting ? true : undefined}
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] duration-200 ease-standard motion-reduce:transition-none',
+            presence.shown ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="rqv-math px-2 pb-2.5 pt-0.5 sm:pl-[4.5rem]">
+              {/* 错因标签完整列表（窄屏行内只显示首个，这里补全） */}
+              {errorCauses.length > 0 && (
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  {errorCauses.map((cause) => (
+                    <span
+                      key={cause}
+                      className={cn(
+                        'inline-flex items-center rounded-pill px-1.5 py-0.5 text-2xs font-medium',
+                        ERROR_CAUSE_STYLE[cause]
+                      )}
+                    >
+                      {t(`review:questions.errorCause.${cause}`)}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="grid gap-4 border-t border-border/35 pt-2.5 sm:grid-cols-2">
+                {/* 我的答案：仅对判定符号与标签着色，不铺满红底告警框 */}
+                <div className="min-w-0 pl-0.5">
+                  <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <X size={12} weight="bold" className="text-destructive" />
+                    {t('review:questions.myAnswer')}
+                  </p>
+                  <p className={cn(
+                    'text-sm leading-relaxed break-words whitespace-pre-wrap',
+                    hasUserAnswer ? 'text-foreground/90 underline decoration-destructive/45 decoration-wavy underline-offset-4' : 'italic text-muted-foreground'
+                  )}>
+                    {hasUserAnswer
+                      ? <CardMathText text={formattedUserAnswer} />
+                      : t('review:questions.noAnswerRecorded')}
+                  </p>
+                </div>
+                {/* 正确答案：仅对判定符号与标签着色，不铺满绿底告警框 */}
+                <div className="min-w-0 sm:border-l sm:border-border/35 sm:pl-4">
+                  <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <Check size={12} weight="bold" className="text-success" />
+                    {t('review:questions.correctAnswer')}
+                  </p>
+                  <p className={cn(
+                    'text-sm leading-relaxed break-words whitespace-pre-wrap',
+                    formattedCorrectAnswer ? 'font-medium text-foreground' : 'italic text-muted-foreground'
+                  )}>
+                    {formattedCorrectAnswer
+                      ? <CardMathText text={formattedCorrectAnswer} />
+                      : t('review:questions.noContent')}
+                  </p>
+                </div>
+              </div>
+
+              {/* 解析（书页式 2px 左侧竖线引导 + 超长展开全文，替代蓝底告警框与静默截断） */}
+              {explanationText && (
+                <div className="mt-3 border-l-2 border-border/70 pl-3">
+                  <p className="mb-1 text-xs font-medium text-muted-foreground">
+                    {t('review:questions.explanation')}
+                  </p>
+                  <p
+                    className={cn(
+                      'text-sm leading-relaxed text-foreground/85 break-words whitespace-pre-wrap',
+                      isLongExplanation && !explanationExpanded && 'line-clamp-4',
+                    )}
+                  >
+                    <CardMathText text={explanationText} />
+                  </p>
+                  {isLongExplanation && (
+                    <DsButton
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExplanationExpanded((prev) => !prev);
+                      }}
+                      className="mt-1 !px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      {explanationExpanded
+                        ? t('practice:questionBank.collapseExplanation')
+                        : t('practice:questionBank.expandExplanation')}
+                    </DsButton>
+                  )}
+                </div>
+              )}
+
+              {/* 快速重做入口 */}
+              {onRedo && (
+                <div className="mt-2 flex justify-end">
+                  <DsButton
+                    variant="warning"
+                    size="sm"
+                    onClick={onRedo}
+                    className="gap-1.5 text-xs"
+                  >
+                    <ArrowClockwise size={13} />
+                    {t('review:questions.redo')}
+                  </DsButton>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/**
+ * 零错题空状态（区分「尚未练习」与「已全部掌握」两种学生情境）
+ */
+const EmptyState: React.FC<{
+  hasPracticedAny: boolean;
+  hasQuestions: boolean;
+  masteredCount: number;
+  onStartFirstPractice?: () => void;
+}> = ({ hasPracticedAny, hasQuestions, masteredCount, onStartFirstPractice }) => {
+  const { t } = useTranslation(['review', 'practice']);
+  return (
+    <div className="ui-rise-in motion-reduce:animate-none flex h-full flex-col items-center justify-center px-6 py-12 text-center">
+      {hasPracticedAny ? (
+        <Award size={26} className="mb-3 text-success/80" aria-hidden="true" />
+      ) : (
+        <BookOpen size={26} className="mb-3 text-muted-foreground/70" aria-hidden="true" />
+      )}
+      <h3 className="mb-1.5 text-sm font-medium text-foreground">
+        {hasPracticedAny ? t('review:questions.emptyTitle') : t('practice:reviewView.noPracticeYetTitle')}
+      </h3>
+      {hasPracticedAny ? (
+        <p className="max-w-sm text-sm text-muted-foreground">
+          <Trans i18nKey="review:questions.emptyDesc" components={{ br: <br /> }} />
+        </p>
+      ) : (
+        <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+          {t('practice:reviewView.noPracticeYetDesc')}
+        </p>
+      )}
+      {hasPracticedAny && masteredCount > 0 && (
+        <span className="mt-3 inline-flex items-center gap-1.5 rounded-pill border border-success/25 bg-success/10 px-2.5 py-0.5 font-mono text-xs tabular-nums text-success">
+          <Check size={12} weight="bold" aria-hidden="true" />
+          {t('practice:reviewView.masteredBadge', { count: masteredCount })}
+        </span>
+      )}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        {!hasPracticedAny && hasQuestions && onStartFirstPractice && (
+          <DsButton variant="primary" size="sm" onClick={onStartFirstPractice}>
+            <Play size={13} weight="fill" />
+            {t('practice:reviewView.startFirstPractice')}
+          </DsButton>
+        )}
+        <DsButton
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void import('@/features/learning-hub/mistakeBook/mistakeBookNavigation')
+              .then(({ openMistakeBook }) => openMistakeBook());
+          }}
+        >
+          {t('review:questions.allMistakes')}
+        </DsButton>
+      </div>
+    </div>
+  );
+};
+
+export const ReviewQuestionsView: React.FC<ReviewQuestionsViewProps> = ({
+  questions,
+  stats,
+  onQuestionClick,
+  onStartReview,
+  onResetProgress,
+  onDelete,
+  className,
+}) => {
+  const { t } = useTranslation(['review', 'practice', 'common']);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isOperating, setIsOperating] = useState(false);
+  // 展开中的错题（互斥展开：一次只看一题的答案对比）
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // 排序方式：默认题目顺序 / 错误次数降序 / 最近错误在前
+  const [sortBy, setSortBy] = useState<ReviewSortBy>('default');
+  // 筛选状态：搜索词 + 难度筛选
+  const [searchQuery, setSearchQuery] = useState('');
+  const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'all'>('all');
+  // 行内二次确认（无模态框）：首次点击进入待确认态，4s 后自动回退
+  const [armedAction, setArmedAction] = useState<'delete' | 'reset' | null>(null);
+  const armTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (armTimerRef.current) clearTimeout(armTimerRef.current);
+  }, []);
+
+  const disarm = useCallback(() => {
+    if (armTimerRef.current) clearTimeout(armTimerRef.current);
+    armTimerRef.current = null;
+    setArmedAction(null);
+  }, []);
+
+  const armAction = useCallback((action: 'delete' | 'reset') => {
+    if (armTimerRef.current) clearTimeout(armTimerRef.current);
+    setArmedAction(action);
+    armTimerRef.current = setTimeout(() => {
+      setArmedAction(null);
+      armTimerRef.current = null;
+    }, 4000);
+  }, []);
+
+  // 过滤出需要复习的题目
+  const reviewQuestions = useMemo(() => {
+    return questions.filter(q => q.status === 'review');
+  }, [questions]);
+
+  // 排序后的错题列表（默认保持题目原顺序；排序均为稳定排序）
+  const sortedReviewQuestions = useMemo(() => {
+    if (sortBy === 'default') return reviewQuestions;
+    const list = [...reviewQuestions];
+    if (sortBy === 'errors') {
+      list.sort((a, b) => {
+        const errA = (a.attemptCount || 0) - (a.correctCount || 0);
+        const errB = (b.attemptCount || 0) - (b.correctCount || 0);
+        return errB - errA;
+      });
+    } else {
+      list.sort((a, b) => {
+        const timeA = a.lastAttemptAt ? new Date(a.lastAttemptAt).getTime() : 0;
+        const timeB = b.lastAttemptAt ? new Date(b.lastAttemptAt).getTime() : 0;
+        return timeB - timeA;
+      });
+    }
+    return list;
+  }, [reviewQuestions, sortBy]);
+
+  const trimmedSearch = searchQuery.trim().toLowerCase();
+  const hasActiveFilters = Boolean(trimmedSearch || difficultyFilter !== 'all');
+
+  const filteredReviewQuestions = useMemo(() => {
+    if (!hasActiveFilters) return sortedReviewQuestions;
+    return sortedReviewQuestions.filter((q) => {
+      if (difficultyFilter !== 'all' && q.difficulty !== difficultyFilter) return false;
+      if (trimmedSearch) {
+        const stem = (q.content || q.ocrText || '').toLowerCase();
+        const label = (q.questionLabel || '').toLowerCase();
+        if (!stem.includes(trimmedSearch) && !label.includes(trimmedSearch)) return false;
+      }
+      return true;
+    });
+  }, [sortedReviewQuestions, hasActiveFilters, difficultyFilter, trimmedSearch]);
+
+  const clearReviewFilters = useCallback(() => {
+    setSearchQuery('');
+    setDifficultyFilter('all');
+  }, []);
+
+  const handleDifficultyToggle = useCallback((difficulty: Difficulty) => {
+    setDifficultyFilter((prev) => (prev === difficulty ? 'all' : difficulty));
+  }, []);
+
+  // 生成卡片：把选中的错题送进现有制卡链路（CardForge 批次任务）
+  const [isGeneratingCards, setIsGeneratingCards] = useState(false);
+  const selectedQuestions = useMemo(
+    () => reviewQuestions.filter((q) => selectedIds.has(q.id)),
+    [reviewQuestions, selectedIds],
+  );
+  const generateCardsDisabledReason = selectedQuestions.length === 0
+    ? t('review:questions.generateCardsNeedSelection')
+    : null;
+
+  const handleGenerateCards = useCallback(async () => {
+    if (selectedQuestions.length === 0 || isGeneratingCards) return;
+    setIsGeneratingCards(true);
+    try {
+      const content = buildCardSourceFromQuestions(selectedQuestions, {
+        question: t('review:questions.cardSource.question'),
+        myAnswer: t('review:questions.myAnswer'),
+        correctAnswer: t('review:questions.correctAnswer'),
+        explanation: t('review:questions.explanation'),
+        noAnswer: t('review:questions.noAnswerRecorded'),
+      });
+      await generateCardsFromText({
+        content,
+        deckName: t('review:questions.cardSource.deckName'),
+        requirements: t('review:questions.cardSource.requirements'),
+        maxCards: Math.max(selectedQuestions.length, 5),
+        messages: {
+          tooShort: t('review:questions.generateCardsTooShort'),
+          started: t('review:questions.generateCardsStarted'),
+          failed: t('review:questions.generateCardsFailed'),
+          openTaskDashboard: t('review:questions.openTaskDashboard'),
+        },
+      });
+    } finally {
+      setIsGeneratingCards(false);
+    }
+  }, [selectedQuestions, isGeneratingCards, t]);
+
+  // 获取原始索引映射
+  const originalIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    questions.forEach((q, idx) => map.set(q.id, idx));
+    return map;
+  }, [questions]);
+
+  // 切换选择（选择集变化时撤销待确认态，避免确认数量与实际不一致）
+  const toggleSelect = useCallback((id: string, selected: boolean) => {
+    disarm();
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (selected) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  }, [disarm]);
+
+  // 全选/取消全选（在筛选激活时作用于当前可见错题列表）
+  const allVisibleSelected = filteredReviewQuestions.length > 0
+    && filteredReviewQuestions.every((q) => selectedIds.has(q.id));
+  const toggleSelectAll = useCallback(() => {
+    disarm();
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => {
+        if (!hasActiveFilters) return new Set();
+        const next = new Set(prev);
+        for (const q of filteredReviewQuestions) next.delete(q.id);
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const q of filteredReviewQuestions) next.add(q.id);
+        return next;
+      });
+    }
+  }, [allVisibleSelected, filteredReviewQuestions, hasActiveFilters, disarm]);
+
+  // 重置选中题目进度
+  const handleResetProgress = useCallback(async () => {
+    if (selectedIds.size === 0 || !onResetProgress) return;
+    disarm();
+    setIsOperating(true);
+    try {
+      const questionIds = Array.from(selectedIds);
+      await onResetProgress(questionIds);
+      setSelectedIds(new Set());
+      showGlobalNotification('success', t('practice:questionBank.resetSuccess', { count: questionIds.length }));
+    } catch (err: unknown) {
+      showGlobalNotification('error', `${t('practice:questionBank.resetFailed')}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsOperating(false);
+    }
+  }, [selectedIds, onResetProgress, disarm, t]);
+
+  // 删除选中题目
+  const handleDelete = useCallback(async () => {
+    if (selectedIds.size === 0 || !onDelete) return;
+    disarm();
+    setIsOperating(true);
+    try {
+      const questionIds = Array.from(selectedIds);
+      await onDelete(questionIds);
+      setSelectedIds(new Set());
+      showGlobalNotification('success', t('practice:questionBank.deleteSuccess', { count: questionIds.length }));
+    } catch (err: unknown) {
+      showGlobalNotification('error', `${t('practice:questionBank.deleteFailed')}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsOperating(false);
+    }
+  }, [selectedIds, onDelete, disarm, t]);
+
+  // 快速重做：跳转到该题练习
+  const handleRedoQuestion = useCallback((questionId: string) => {
+    const originalIndex = originalIndexMap.get(questionId);
+    if (originalIndex !== undefined) {
+      onQuestionClick?.(originalIndex);
+    }
+  }, [originalIndexMap, onQuestionClick]);
+
+  // 行点击：内联展开/收起答案对比
+  const handleToggleExpand = useCallback((questionId: string) => {
+    setExpandedId((prev) => (prev === questionId ? null : questionId));
+  }, []);
+
+  // 空状态
+  if (reviewQuestions.length === 0) {
+    const masteredCount = stats?.mastered ?? questions.filter((q) => q.status === 'mastered').length;
+    const hasPracticedAny = masteredCount > 0 || questions.some((q) => (q.attemptCount || 0) > 0);
+    return (
+      <EmptyState
+        hasPracticedAny={hasPracticedAny}
+        hasQuestions={questions.length > 0}
+        masteredCount={masteredCount}
+        onStartFirstPractice={onQuestionClick && questions.length > 0 ? () => onQuestionClick(0) : undefined}
+      />
+    );
+  }
+
+  return (
+    <div className={cn('flex flex-col h-full', className)}>
+      {/* 顶栏减层：微指标条 + 主操作/排序/批量动作合并为紧凑顶区 */}
+      <div className="flex-shrink-0 space-y-2 border-b border-border/35 px-4 py-2.5">
+        <ReviewStatsCard
+          reviewQuestions={reviewQuestions}
+          totalQuestions={questions.length}
+          stats={stats}
+          difficultyFilter={difficultyFilter}
+          onDifficultyToggle={handleDifficultyToggle}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          {/* 左侧：开始复习 + 生成卡片 + 全部错题入口 */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {onStartReview && (
+              <DsButton
+                variant="warning"
+                size="sm"
+                onClick={onStartReview}
+                className="w-full justify-center min-h-9 sm:min-h-0 sm:w-auto [@media(pointer:coarse)]:!min-h-11"
+              >
+                <Lightning size={14} />
+                {t('review:questions.startReview', { count: reviewQuestions.length })}
+              </DsButton>
+            )}
+            {/* 常显次级动作：不藏在 hover 菜单里，未选中时 disabled 并说明原因 */}
+            <DsButton
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleGenerateCards()}
+              disabled={Boolean(generateCardsDisabledReason) || isGeneratingCards}
+              title={generateCardsDisabledReason ?? undefined}
+              aria-describedby={generateCardsDisabledReason ? 'review-generate-cards-reason' : undefined}
+              className="w-full justify-center min-h-9 sm:min-h-0 sm:w-auto [@media(pointer:coarse)]:!min-h-11"
+            >
+              <Cards size={14} />
+              {isGeneratingCards
+                ? t('review:questions.generateCardsRunning')
+                : t('review:questions.generateCards', { count: selectedQuestions.length })}
+            </DsButton>
+            {generateCardsDisabledReason && (
+              <span
+                id="review-generate-cards-reason"
+                className="w-full text-xs text-muted-foreground sm:w-auto"
+              >
+                {generateCardsDisabledReason}
+              </span>
+            )}
+            <DsButton
+              variant="ghost"
+              size="sm"
+              className="!h-auto shrink-0 !px-1.5 !py-0.5 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                void import('@/features/learning-hub/mistakeBook/mistakeBookNavigation')
+                  .then(({ openMistakeBook }) => openMistakeBook());
+              }}
+            >
+              {t('review:questions.allMistakes')}
+            </DsButton>
+          </div>
+
+          {/* 右侧：排序 + 批量操作 */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SegmentedControl<ReviewSortBy>
+              ariaLabel={t('review:questions.sortLabel')}
+              size="compact"
+              value={sortBy}
+              onValueChange={setSortBy}
+              options={[
+                { value: 'default', label: t('review:questions.sortDefault') },
+                { value: 'errors', label: t('review:questions.sortByErrors') },
+                { value: 'recent', label: t('review:questions.sortByRecent') },
+              ]}
+            />
+            <DsButton
+              variant="ghost"
+              size="sm"
+              onClick={toggleSelectAll}
+              disabled={filteredReviewQuestions.length === 0}
+              className="!px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-[var(--interactive-hover)]"
+            >
+              {allVisibleSelected ? t('review:questions.cancel') : t('review:questions.selectAll')}
+            </DsButton>
+
+            {selectedIds.size > 0 && (
+              <>
+                {/* 行内二次确认：首次点击进入待确认态（warning/danger 高亮），再次点击执行 */}
+                <DsButton
+                  variant={armedAction === 'reset' ? 'warning' : 'ghost'}
+                  size="sm"
+                  onClick={() => {
+                    if (armedAction === 'reset') void handleResetProgress();
+                    else armAction('reset');
+                  }}
+                  disabled={isOperating || !onResetProgress}
+                  title={armedAction === 'reset' ? t('practice:questionBank.confirmResetDescDetail', { count: selectedIds.size }) : undefined}
+                  className={cn(
+                    '!px-2 text-xs disabled:opacity-50',
+                    armedAction !== 'reset' && 'text-info hover:bg-info/10',
+                  )}
+                >
+                  <ArrowClockwise className={cn('w-3 h-3', isOperating && 'animate-spin motion-reduce:animate-none')} />
+                  {armedAction === 'reset'
+                    ? t('review:questions.confirmReset', { count: selectedIds.size })
+                    : t('review:questions.reset')}
+                </DsButton>
+                <DsButton
+                  variant={armedAction === 'delete' ? 'danger' : 'ghost'}
+                  size="sm"
+                  onClick={() => {
+                    if (armedAction === 'delete') void handleDelete();
+                    else armAction('delete');
+                  }}
+                  disabled={isOperating || !onDelete}
+                  title={armedAction === 'delete' ? t('practice:questionBank.confirmDeleteDesc', { count: selectedIds.size }) : undefined}
+                  className={cn(
+                    '!px-2 text-xs disabled:opacity-50',
+                    armedAction !== 'delete' && 'text-destructive hover:bg-destructive/10',
+                  )}
+                >
+                  <Trash size={12} />
+                  {armedAction === 'delete'
+                    ? t('review:questions.confirmDelete', { count: selectedIds.size })
+                    : t('review:questions.delete')}
+                </DsButton>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* 轻量错题检索条：支持关键词/题号过滤 + 一键清空筛选 */}
+        {reviewQuestions.length >= 2 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 flex-1 sm:max-w-xs">
+              <MagnifyingGlass
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/60"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && searchQuery) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSearchQuery('');
+                  }
+                }}
+                placeholder={t('practice:reviewView.searchPlaceholder')}
+                className="h-8 bg-muted/30 pl-8 pr-7 text-xs border-transparent focus:border-border focus:bg-muted/20 focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-sm"
+              />
+              {searchQuery && (
+                <DsButton
+                  variant="ghost"
+                  size="icon"
+                  iconOnly
+                  onClick={() => setSearchQuery('')}
+                  aria-label={t('practice:reviewView.clearSearch')}
+                  className="absolute right-0.5 top-1/2 -translate-y-1/2 !h-7 !w-7 text-muted-foreground hover:text-foreground"
+                >
+                  <X size={12} />
+                </DsButton>
+              )}
+            </div>
+            {hasActiveFilters && (
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-2xs tabular-nums text-muted-foreground">
+                  {t('practice:questionBank.filteredCount', { count: filteredReviewQuestions.length })}
+                </span>
+                <DsButton
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearReviewFilters}
+                  className="!h-7 !px-2 text-xs text-primary hover:bg-primary/10 gap-1"
+                >
+                  <X size={12} />
+                  {t('practice:reviewView.clearFilters')}
+                </DsButton>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 错题列表 - 紧凑布局 */}
+      <CustomScrollArea className="flex-1" viewportClassName="px-4 pb-4">
+        {filteredReviewQuestions.length === 0 ? (
+          <div className="ui-rise-in motion-reduce:animate-none flex flex-col items-center justify-center py-14 text-center text-muted-foreground">
+            <MagnifyingGlass size={26} className="mb-2.5 opacity-40" aria-hidden="true" />
+            <p className="text-sm text-foreground/80">{t('practice:reviewView.noFilterMatch')}</p>
+            <p className="mt-1 text-xs text-muted-foreground/75">{t('practice:reviewView.noFilterMatchHint')}</p>
+            {hasActiveFilters && (
+              <DsButton variant="outline" size="sm" className="mt-3.5" onClick={clearReviewFilters}>
+                <X size={14} />
+                {t('practice:reviewView.clearFilters')}
+              </DsButton>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-0.5 pt-1">
+            {filteredReviewQuestions.map((q) => (
+              <ReviewQuestionCard
+                key={q.id}
+                question={q}
+                originalIndex={originalIndexMap.get(q.id) || 0}
+                isSelected={selectedIds.has(q.id)}
+                isExpanded={expandedId === q.id}
+                onSelect={(selected) => toggleSelect(q.id, selected)}
+                onToggleExpand={() => handleToggleExpand(q.id)}
+                onRedo={onQuestionClick ? () => handleRedoQuestion(q.id) : undefined}
+              />
+            ))}
+          </div>
+        )}
+      </CustomScrollArea>
+    </div>
+  );
+};
+
+export default ReviewQuestionsView;

@@ -1,0 +1,22 @@
+/* 图片预览 */
+.image-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.preview-image {
+  width: 100px;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid hsl(var(--border));
+  cursor: pointer;
+  transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.preview-image:hover {
+  opacity: 0.92;
+  border-color: hsl(var(--primary));
+}

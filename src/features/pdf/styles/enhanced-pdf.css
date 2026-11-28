@@ -1,0 +1,3429 @@
+/* ============================================================================
+   EnhancedPdfViewer 样式 - 基于 react-pdf (MIT)
+   使用项目 shadcn/ui 颜色令牌系统
+   ============================================================================ */
+
+.ds-pdf-viewer {
+  position: relative;
+  min-height: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  container-type: inline-size;
+  /* 布局派生变量：底栏高度 / 进度细线高度 / 底部手势安全区。
+     浮层避让统一从这里推导，不再散落魔数（64/112px）。 */
+  --ds-pdf-toolbar-h: 40px;
+  --ds-pdf-progress-h: 3px;
+  --ds-pdf-search-h: 40px;
+  --ds-pdf-safe-bottom: max(var(--mobile-safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
+}
+
+/* 自定义加载样式 */
+.ds-pdf__loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: hsl(var(--muted-foreground));
+}
+
+/* 页面顶部的"选择此页"按钮 */
+.ds-pdf__page-overlay {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  z-index: 10;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+
+/* 悬停页面或已选中时显示 */
+.ds-pdf__page-wrapper:hover .ds-pdf__page-overlay,
+.ds-pdf__page-overlay:has(.selected) {
+  opacity: 1;
+}
+
+.ds-pdf__select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: 8px;
+  border: 1px solid hsl(var(--border) / 0.6);
+  background: hsl(var(--card) / 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: all .2s ease;
+  box-shadow: 0 1px 4px hsl(var(--ring) / 0.08);
+}
+
+.ds-pdf__select-btn:hover {
+  background: hsl(var(--accent) / 0.9);
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+  box-shadow: 0 2px 8px hsl(var(--ring) / 0.12);
+}
+
+.ds-pdf__select-btn.selected {
+  background: hsl(var(--primary));
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 2px 8px hsl(var(--primary) / 0.3);
+}
+
+/* 复选框指示器 */
+.ds-pdf__select-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1.5px solid hsl(var(--muted-foreground) / 0.5);
+  background: transparent;
+  flex-shrink: 0;
+  transition: all .15s ease;
+  position: relative;
+}
+
+.ds-pdf__select-btn:hover .ds-pdf__select-checkbox {
+  border-color: hsl(var(--primary) / 0.6);
+}
+
+.ds-pdf__select-btn.selected .ds-pdf__select-checkbox {
+  background: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary-foreground));
+}
+
+/* 勾选标记 - 仅选中时显示 */
+.ds-pdf__select-btn.selected .ds-pdf__select-checkbox::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 7px;
+  border-right: 1.5px solid hsl(var(--primary));
+  border-bottom: 1.5px solid hsl(var(--primary));
+  transform: rotate(45deg) translate(-0.5px, -0.5px);
+}
+
+.ds-pdf__select-btn-text {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 右下角计数悬浮 */
+.ds-pdf__floating-counter {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  z-index: 10;
+}
+
+/* ============================================================================
+   主布局
+   ============================================================================ */
+
+.ds-pdf__layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: hsl(var(--card));
+}
+
+/* ============================================================================
+   工具栏
+   ============================================================================ */
+
+.ds-pdf__toolbar {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* 高度 = 内容高 + 底部手势安全区（教材嵌入路径同样生效） */
+  height: calc(var(--ds-pdf-toolbar-h) + var(--ds-pdf-safe-bottom));
+  padding: 0 8px var(--ds-pdf-safe-bottom);
+  background: hsl(var(--background) / 0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid hsl(var(--border) / 0.35);
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+
+.ds-pdf__toolbar--bottom {
+  order: 999;
+  transition: height .2s ease, opacity .2s ease, padding .2s ease;
+}
+
+/* 轻点内容区隐藏 chrome：底栏折叠让位给正文，进度细线保持常显 */
+.ds-pdf-viewer.chrome-hidden .ds-pdf__toolbar--bottom {
+  height: 0;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__toolbar--bottom {
+    transition: none;
+  }
+}
+
+.ds-pdf__toolbar-left,
+.ds-pdf__toolbar-center,
+.ds-pdf__toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ds-pdf__toolbar-center {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+/* 更多菜单容器 */
+.ds-pdf__toolbar-more {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.ds-more-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 180px;
+  padding: 4px;
+  border-radius: var(--radius-shell-control, 12px);
+  background: hsl(var(--popover));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 4px 16px hsl(var(--ring) / 0.12);
+  z-index: 200;
+  /* 横屏矮视口下菜单项超出可视高度时内部滚动（对齐缩放菜单做法） */
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+}
+
+.ds-more-dropdown--up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.ds-more-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 13px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--popover-foreground));
+  cursor: pointer;
+  border-radius: 5px;
+  transition: background .12s ease, color .12s ease;
+  white-space: nowrap;
+}
+
+.ds-more-item:hover {
+  background: var(--interactive-hover, hsl(var(--accent)));
+  color: hsl(var(--accent-foreground));
+}
+
+.ds-more-item.active {
+  color: hsl(var(--primary));
+}
+
+.ds-more-item svg {
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.ds-more-divider {
+  height: 1px;
+  margin: 3px 6px;
+  background: hsl(var(--border));
+}
+
+.ds-pdf__toolbar-spacer {
+  flex: 1;
+}
+
+.ds-toolbar-divider {
+  width: 1px;
+  height: 16px;
+  background: hsl(var(--border) / 0.4);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/* 通用按钮 - 无容器化，仅图标 */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: color .15s ease, opacity .15s ease, background .15s ease;
+}
+
+.ds-btn:hover:not(:disabled) {
+  color: hsl(var(--foreground));
+  background: var(--interactive-hover, hsl(var(--muted) / .5));
+}
+
+.ds-btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.ds-btn.active {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / .1);
+}
+
+.ds-btn-sm {
+  min-width: 24px;
+  height: 24px;
+  padding: 2px;
+}
+
+.ds-search-icon {
+  color: hsl(var(--muted-foreground));
+  flex-shrink: 0;
+}
+
+/* 页码输入 */
+.ds-page-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds-input {
+  width: 44px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--border) / 0.35);
+  background: hsl(var(--muted) / .2);
+  color: hsl(var(--foreground));
+  text-align: center;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.ds-input:hover {
+  border-color: hsl(var(--border) / 0.65);
+  background: hsl(var(--muted) / .35);
+}
+
+.ds-input:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  background: hsl(var(--background));
+  box-shadow: 0 0 0 1px hsl(var(--ring));
+}
+
+.ds-page-total {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+}
+
+/* 缩放读数 */
+.ds-zoom-readout {
+  min-width: 3rem;
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* 缩放菜单 */
+.ds-zoom-menu {
+  position: relative;
+}
+
+.ds-zoom-dropdown {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ds-zoom-dropdown:not(.ds-zoom-dropdown--up) {
+  top: 100%;
+  margin-top: 4px;
+}
+
+.ds-zoom-dropdown--up {
+  bottom: 100%;
+  margin-bottom: 4px;
+  min-width: 120px;
+  max-height: min(52vh, 420px);
+  border-radius: var(--radius-shell-control, 12px);
+  background: hsl(var(--popover));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 4px 12px hsl(var(--ring) / 0.1);
+  z-index: 100;
+}
+
+.ds-zoom-dropdown-viewport {
+  max-height: inherit;
+  padding: 4px;
+}
+
+.ds-zoom-option {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  color: hsl(var(--popover-foreground));
+  cursor: pointer;
+  border-radius: calc(var(--radius-shell-control, 12px) - 6px);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.ds-zoom-option:hover {
+  background: var(--interactive-hover, hsl(var(--accent)));
+  color: hsl(var(--accent-foreground));
+}
+
+.ds-zoom-option.active {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+/* ============================================================================
+   搜索栏
+   ============================================================================ */
+
+.ds-pdf__search-bar {
+  position: relative;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ds-pdf-search-h);
+  padding: 0 12px;
+  background: hsl(var(--background) / 0.95);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid hsl(var(--border) / 0.35);
+}
+
+/* 限定在 PDF 搜索栏内：ds-search-input 也是共用 Input（type=search）的标记类，
+   全局规则会在本样式表加载后覆盖全应用搜索框的左内边距，把放大镜图标压到文字上 */
+.ds-pdf__search-bar .ds-search-input {
+  flex: 1;
+  /* 允许在窄屏被压缩，避免命中计数/按钮把搜索栏挤出横向溢出 */
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--border) / 0.35);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.ds-search-info {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+}
+
+.ds-search-no-results {
+  color: hsl(var(--destructive));
+}
+
+/* 增量搜索扫描进度（命中实时展示，此处只标注扫描位置） */
+.ds-search-progress {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+/* ============================================================================
+   主容器（侧边栏 + 内容）
+   ============================================================================ */
+
+.ds-pdf__main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ds-pdf__scanned-banner {
+  position: relative;
+  z-index: 27;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  background: color-mix(in srgb, hsl(var(--warning)) 10%, hsl(var(--card)) 90%);
+  border-bottom: 1px solid hsl(var(--warning) / 0.35);
+  color: hsl(var(--foreground));
+}
+
+.ds-pdf__scanned-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ds-pdf__highlight-mode-bar {
+  position: relative;
+  z-index: 27;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 12px;
+  background: color-mix(in srgb, hsl(var(--primary)) 8%, hsl(var(--background)) 92%);
+  border-bottom: 1px solid hsl(var(--primary) / 0.28);
+  color: hsl(var(--foreground));
+}
+
+.ds-pdf__highlight-mode-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: hsl(var(--primary));
+  font-weight: 500;
+}
+
+.ds-pdf__highlight-mode-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ds-pdf__highlight-mode-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ============================================================================
+   侧边栏
+   ============================================================================ */
+
+.ds-pdf__sidebar {
+  width: 200px;
+  min-height: 0;
+  /* 对话标准 token：透明面 + 右缘软分隔线（阅读器内部面板保留 200px 层级宽度） */
+  background: transparent;
+  border-right: 1px solid hsl(var(--border) / 0.35);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* 桌面端：侧栏采用 GPU 合成滑出抽屉（transform/opacity），不再做 width 过渡：
+   width 过渡会逐帧挤压主内容区，触发全量 flex 重排 + ResizeObserver + PDF.js 画布/文字层重绘，
+   导致展开与收回严重卡顿；改为合成层抽屉后主阅读画布零重排、零重绘、60fps 丝滑开合。 */
+@media (min-width: 640px) {
+  .ds-pdf__sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 35;
+    width: 236px;
+    background: hsl(var(--background));
+    border-right: 1px solid hsl(var(--border) / 0.45);
+    box-shadow: 6px 0 20px hsl(var(--foreground) / 0.08);
+    overflow: hidden;
+    contain: layout style paint;
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    will-change: transform, opacity;
+    transition:
+      transform var(--page-slide-dur, 180ms) var(--ease-shell, cubic-bezier(0.25, 0.1, 0.25, 1)),
+      opacity var(--page-slide-dur, 180ms) var(--ease-shell, cubic-bezier(0.25, 0.1, 0.25, 1)),
+      visibility 0ms linear var(--page-slide-dur, 180ms);
+  }
+
+  .ds-pdf__sidebar--open {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+    transition:
+      transform var(--page-slide-dur, 180ms) var(--ease-shell, cubic-bezier(0.25, 0.1, 0.25, 1)),
+      opacity var(--page-slide-dur, 180ms) var(--ease-shell, cubic-bezier(0.25, 0.1, 0.25, 1)),
+      visibility 0ms linear 0ms;
+  }
+
+  .ds-pdf__sidebar-inner {
+    width: 236px;
+  }
+}
+
+/* 侧栏内层：tab 头 + 当前面板（固定宽度，开合过渡中内容不挤压重排） */
+.ds-pdf__sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* 侧栏 tab 头：目录/缩略图/书签/批注同域互斥切换（原独立浮层合并至此） */
+.ds-pdf__sidebar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid hsl(var(--border) / 0.35);
+}
+
+/* tab 走 DsButton（规范），双类名选择器压过其基础 utility（高度/边距/圆角/配色） */
+.ds-pdf__sidebar-tabs .ds-pdf__sidebar-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 30px;
+  width: auto;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+
+.ds-pdf__sidebar-tabs .ds-pdf__sidebar-tab:hover {
+  background: var(--interactive-hover, hsl(var(--accent)));
+  color: hsl(var(--foreground));
+}
+
+.ds-pdf__sidebar-tabs .ds-pdf__sidebar-tab.active {
+  background: var(--interactive-selected, hsl(var(--accent)));
+  color: hsl(var(--foreground));
+}
+
+.ds-pdf__sidebar-tab-count {
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-pdf__sidebar-close {
+  margin-left: auto;
+}
+
+/* 大纲跳转失败的轻提示 */
+.ds-outline-tip {
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: hsl(var(--destructive));
+  border-bottom: 1px solid hsl(var(--border) / 0.4);
+}
+
+
+/* 目录样式（侧栏 tab 头下方的当前面板，占满剩余高度） */
+.ds-pdf__outline {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-outline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.ds-outline-content {
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-outline-content-viewport {
+  padding: 8px 0;
+}
+
+/* 目录行对齐对话标准 nav-row token（二级面板保留 200px 宽度层级） */
+.ds-outline-item {
+  display: block;
+  width: calc(100% - 8px);
+  min-height: 32px;
+  margin: 0 4px;
+  padding: 6px 10px;
+  text-align: left;
+  font-size: 14px;
+  border: none;
+  border-radius: var(--shell-nav-row-radius, 14px);
+  background: transparent;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  transition: background .15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-outline-item:hover {
+  background: var(--interactive-hover, hsl(var(--accent)));
+}
+
+.ds-outline-item:focus-visible,
+.ds-outline-item[aria-current='true'],
+.ds-outline-item.active {
+  background: var(--interactive-selected, hsl(var(--accent)));
+}
+
+/* 缩略图面板（同为侧栏 tab 面板） */
+.ds-pdf__thumbnails-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-thumbnails-content {
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-thumbnails-content-viewport {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ds-thumbnail-item {
+  position: relative;
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background .15s ease, box-shadow .15s ease;
+  border: 2px solid transparent;
+}
+
+.ds-thumbnail-item:hover {
+  background: hsl(var(--accent) / .3);
+}
+
+.ds-thumbnail-item.active {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary) / .08);
+  box-shadow: 0 0 0 1px hsl(var(--primary) / 0.35);
+}
+
+.ds-thumbnail-item canvas,
+.ds-thumbnail-item .react-pdf__Page {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px hsl(var(--ring) / 0.1);
+}
+
+.ds-thumbnail-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: hsl(var(--muted));
+  border-radius: 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.ds-thumbnail-number {
+  display: block;
+  text-align: center;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+  margin-top: 4px;
+}
+
+.ds-thumbnail-item.active .ds-thumbnail-number {
+  color: hsl(var(--primary));
+  font-weight: 500;
+}
+
+/* ============================================================================
+   高亮批注菜单
+   ============================================================================ */
+
+.ds-highlight-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  background: hsl(var(--popover) / 0.98);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid hsl(var(--border) / 0.35);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px hsl(var(--ring) / 0.14);
+  /* 消费全局层级 token（fallback 保持旧值）；z-index 全局统一待全局代理处理 */
+  z-index: var(--z-popover, 1000);
+}
+
+.ds-highlight-menu--action {
+  max-width: min(320px, calc(100vw - 24px));
+}
+
+.ds-highlight-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds-highlight-locate-btn {
+  color: hsl(var(--primary));
+  font-weight: 500;
+}
+
+.ds-highlight-popover-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid hsl(var(--border) / 0.35);
+  min-width: 220px;
+}
+
+.ds-highlight-popover-comment {
+  padding: 5px 6px 2px;
+  border-top: 1px solid hsl(var(--border) / 0.35);
+  font-size: 12px;
+  line-height: 1.45;
+  color: hsl(var(--foreground) / 0.9);
+  max-width: 280px;
+  max-height: 96px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.ds-highlight-note-textarea {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--border) / 0.5);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  resize: vertical;
+  outline: none;
+}
+
+.ds-highlight-note-textarea:focus {
+  border-color: hsl(var(--primary) / 0.6);
+  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.15);
+}
+
+.ds-highlight-note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.ds-highlight-color {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+.ds-highlight-color:hover {
+  transform: scale(1.15);
+  border-color: hsl(var(--foreground) / .3);
+}
+
+/* 高亮操作层中标记当前颜色 */
+.ds-highlight-color--current {
+  border-color: hsl(var(--foreground) / .55);
+}
+
+/* 划词/高亮浮动菜单内：色板与动作按钮之间的分隔线。
+   曾在本文件两处重复定义（此处 align-self/margin 与翻译卡片区块的
+   height/flex-shrink），合并为一处，保留合并前实际生效的全部属性：
+   height 为定高时 align-self: stretch 不参与拉伸，视觉结果与合并前一致 */
+.ds-highlight-menu__divider {
+  align-self: stretch;
+  width: 1px;
+  height: 18px;
+  margin: 2px 2px;
+  background: hsl(var(--border));
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   阅读进度条
+   ============================================================================ */
+
+.ds-pdf__progress-bar {
+  position: relative;
+  height: var(--ds-pdf-progress-h);
+  background: hsl(var(--muted));
+  flex-shrink: 0;
+  cursor: pointer;
+  /* 拖动跳页由 pointer 事件接管，禁掉浏览器手势 */
+  touch-action: none;
+}
+
+/* 扩大命中范围（视觉细线不变）：细线难以精确点按/拖动 */
+.ds-pdf__progress-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  bottom: -4px;
+}
+
+.ds-pdf__progress-bar.scrubbing .ds-pdf__progress-fill {
+  transition: none;
+}
+
+/* 键盘可达（role=slider）：细线自身高度不足以呈现 outline，外扩 2px */
+.ds-pdf__progress-bar:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.ds-pdf__progress-fill {
+  height: 100%;
+  background: hsl(var(--primary));
+  transition: width .2s ease;
+}
+
+.ds-pdf__progress-text {
+  position: absolute;
+  right: 8px;
+  top: -18px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--background));
+  padding: 0 4px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.ds-pdf__progress-bar.scrubbing .ds-pdf__progress-text {
+  color: hsl(var(--primary));
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   批注（原右下角 FAB 指示器已收入底部工具栏按钮）
+   ============================================================================ */
+
+/* 高亮覆盖层 */
+.ds-pdf__highlight-layer {
+  position: absolute;
+  /* 铺满页面 wrapper：v2 高亮使用百分比坐标，需要非零尺寸的定位容器 */
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.ds-pdf__highlight-rect {
+  position: absolute;
+  opacity: 0.35;
+  border-radius: 2px;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+
+.ds-pdf__highlight-rect--has-comment {
+  opacity: 0.42;
+  border-bottom: 1.5px solid hsl(var(--primary) / 0.65);
+}
+
+.ds-pdf__highlight-rect:hover {
+  opacity: 0.52;
+}
+
+/* 论文内部超链接（[12] / Fig. 3 / Section / DOI）：提供温和的悬停反馈 */
+.ds-pdf-viewer .react-pdf__Page__annotations a {
+  border-radius: 2px;
+  transition: background-color .15s ease;
+}
+
+.ds-pdf-viewer .react-pdf__Page__annotations a:hover {
+  background-color: hsl(var(--primary) / 0.1);
+}
+
+/* 批注列表（原右下浮动面板已并入侧栏批注 tab，占满剩余高度） */
+.ds-highlights-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-highlights-list-viewport {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ds-highlight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px 7px 10px;
+  background: transparent;
+  border-left: 2px solid hsl(var(--primary));
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+
+.ds-highlight-item:hover {
+  background: hsl(var(--foreground) / 0.035);
+}
+
+.ds-highlight-item .ds-highlight-color {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+
+.ds-highlight-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-highlight-text {
+  font-size: 12px;
+  color: hsl(var(--foreground));
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.ds-highlight-comment {
+  margin-top: 4px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: hsl(var(--muted) / 0.55);
+  border: 1px solid hsl(var(--border) / 0.35);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: hsl(var(--foreground) / 0.9);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ds-highlight-meta {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds-highlight-semantic-tag {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground) / 0.85);
+}
+
+.ds-highlight-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ds-highlight-edit,
+.ds-highlight-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s ease, background .15s ease;
+}
+
+.ds-highlight-item:hover .ds-highlight-edit,
+.ds-highlight-item:hover .ds-highlight-delete {
+  opacity: 1;
+}
+
+.ds-highlight-edit:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.ds-highlight-delete:hover {
+  background: hsl(var(--destructive) / .1);
+  color: hsl(var(--destructive));
+}
+
+/* stylelint-disable selector-class-pattern */
+
+/* 跨页跳转返回悬浮胶囊（对标 Zotero / Sioyek 阅读返回栈） */
+.ds-pdf__jump-pill {
+  position: absolute;
+  top: calc(var(--ds-pdf-toolbar-h) + 8px);
+  left: 12px;
+  z-index: 120;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 9999px;
+  background: hsl(var(--popover) / 94%);
+  backdrop-filter: blur(10px);
+  border: 1px solid hsl(var(--border) / 35%);
+  box-shadow: var(--shadow-content-elevated);
+}
+
+.ds-pdf__search-bar ~ .ds-pdf__jump-pill {
+  top: calc(var(--ds-pdf-toolbar-h) + var(--ds-pdf-search-h) + 8px);
+}
+
+.ds-pdf-viewer.chrome-hidden .ds-pdf__jump-pill {
+  top: 8px;
+}
+
+
+.ds-pdf__jump-pill-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: var(--font-size-sm);
+  gap: 5px;
+  border-radius: 9999px;
+}
+
+.ds-pdf__jump-pill-icon,
+.ds-pdf__jump-pill-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  color: hsl(var(--muted-foreground));
+}
+
+/* AI 论文导读上拉菜单 */
+.ds-paper-guide-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.ds-paper-guide-dropdown {
+  left: 0;
+  right: auto;
+  min-width: 220px;
+}
+
+.ds-paper-guide-header {
+  padding: 4px 10px 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  border-bottom: 1px solid hsl(var(--border) / 35%);
+  margin-bottom: 2px;
+}
+
+/* stylelint-enable selector-class-pattern */
+
+/* ============================================================================
+   批注面板（r5：筛选 + 导出为笔记；列表本体沿用 .ds-highlights-list）
+   ============================================================================ */
+
+/* 面板占满批注 tab（桌面侧栏与移动子屏同构：父容器均为纵向 flex） */
+.ds-annotations-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-annotations-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 0;
+}
+
+.ds-annotations-filter-input {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.ds-annotations-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ds-annotations-color-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 颜色 chip：未选中半透明，选中描主题色环（颜色本身即语义，不加文字） */
+.ds-annotations-color-chip {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--border));
+  cursor: pointer;
+  opacity: .45;
+  transition: opacity .15s ease, box-shadow .15s ease;
+}
+
+.ds-annotations-color-chip:hover {
+  opacity: .8;
+}
+
+.ds-annotations-color-chip.active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px hsl(var(--primary) / .65);
+}
+
+.ds-annotations-export {
+  font-size: 12px;
+  margin-left: auto;
+}
+
+/* 移动子屏：工具行与列表 viewport 的左右留白对齐（12px） */
+.ds-pdf__mobile-panel .ds-annotations-toolbar {
+  padding: 8px 12px 0;
+}
+
+/* ============================================================================
+   内容区
+   ============================================================================ */
+
+.ds-pdf__content {
+  flex: 1;
+  min-height: 0;
+  background: hsl(var(--card));
+}
+
+/* ===== 暗色阅读模式（invert 渲染，护眼） ===== */
+.ds-pdf__content.dark-reading {
+  background: hsl(220 13% 12%);
+}
+
+/* 仅反转 PDF 画布像素；保留色相旋转使彩图颜色基本正确 */
+.ds-pdf__content.dark-reading .react-pdf__Page__canvas {
+  filter: invert(0.93) hue-rotate(180deg);
+}
+
+.ds-pdf__content.dark-reading .ds-pdf__page-wrapper {
+  background: hsl(220 13% 16%);
+  box-shadow: 0 2px 8px hsl(0 0% 0% / 0.45);
+}
+
+/* 暗色阅读下占位骨架同步变暗，避免翻页白闪 */
+.ds-pdf__content.dark-reading .ds-pdf__page-placeholder {
+  background: hsl(220 13% 16%);
+}
+
+.ds-pdf__content-viewport {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  /* 允许单指滚动，禁用浏览器原生双指缩放（由 JS 捏合手势接管为 PDF 缩放） */
+  touch-action: pan-x pan-y;
+}
+
+/* ============================================================================
+   页面包装器
+   ============================================================================ */
+
+.ds-pdf__page-wrapper {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 16px;
+  background: hsl(var(--background));
+  box-shadow: 0 2px 8px hsl(var(--ring) / 0.1);
+  border-radius: 4px;
+}
+
+/* ACR 4.0（A7）：agent gotoPage 跳页后目标页高亮渐隐演出（只动 opacity） */
+.ds-pdf__page-wrapper--agent-focus::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 3px hsl(var(--primary) / 0.75),
+    inset 0 0 24px hsl(var(--primary) / 0.18);
+  opacity: 0;
+  animation: ds-pdf-agent-focus-fade 900ms ease-out forwards;
+}
+
+@keyframes ds-pdf-agent-focus-fade {
+  0% { opacity: 1; }
+  35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* reduced-motion：无动画的静态短高亮（由 JS 定时移除类名结束） */
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__page-wrapper--agent-focus::after {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* r5-S1：批注列表精确定位后的高亮块闪烁（focusHighlight 1.6s 后移除类名）。
+   与 agent-focus 同一套降级策略：reduced-motion 走静态描边，靠 JS 定时移除。 */
+.ds-pdf__highlight-rect--focus {
+  animation: ds-pdf-highlight-focus-pulse 1400ms ease-out forwards;
+}
+
+@keyframes ds-pdf-highlight-focus-pulse {
+  0% {
+    box-shadow:
+      0 0 0 3px hsl(var(--primary) / 0.85),
+      0 0 16px hsl(var(--primary) / 0.35);
+  }
+  45% {
+    box-shadow:
+      0 0 0 3px hsl(var(--primary) / 0.85),
+      0 0 16px hsl(var(--primary) / 0.35);
+  }
+  100% {
+    box-shadow:
+      0 0 0 3px hsl(var(--primary) / 0),
+      0 0 16px hsl(var(--primary) / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__highlight-rect--focus {
+    animation: none;
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.85);
+  }
+}
+
+@media (forced-colors: active) {
+  .ds-pdf__highlight-rect--focus {
+    animation: none;
+    outline: 3px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+/* forced-colors：系统高亮色描边，去掉半透明投影 */
+@media (forced-colors: active) {
+  .ds-pdf__page-wrapper--agent-focus::after {
+    box-shadow: none;
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
+/* 暗色模式下页面背景 */
+.ds-pdf-viewer.dark-mode .ds-pdf__page-wrapper {
+  box-shadow: 0 2px 8px hsl(var(--shadow-base) / 0.3);
+}
+
+/* react-pdf 页面样式 */
+.ds-pdf__page-wrapper .react-pdf__Page {
+  display: block;
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__canvas {
+  display: block;
+  margin: 0 auto;
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__textContent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  opacity: 0.2;
+  line-height: 1.0;
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__textContent span {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0% 0%;
+  pointer-events: all;
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__textContent span::selection {
+  background: hsl(var(--primary) / 0.3);
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__annotations {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* 页面页码标签 */
+.ds-pdf__page-number {
+  position: absolute;
+  bottom: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+}
+
+/* 懒加载占位符 */
+.ds-pdf__page-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 4px;
+  color: hsl(var(--muted-foreground));
+  font-size: 24px;
+  font-weight: 300;
+}
+
+/* 页面渲染中的 shimmer 骨架（react-pdf Page loading 占位） */
+.ds-pdf__page-shimmer {
+  border-radius: 4px;
+  background:
+    linear-gradient(
+      100deg,
+      hsl(var(--muted) / 0.25) 40%,
+      hsl(var(--muted) / 0.55) 50%,
+      hsl(var(--muted) / 0.25) 60%
+    );
+  background-size: 200% 100%;
+  animation: ds-pdf-shimmer 1.4s ease-in-out infinite;
+}
+
+.ds-pdf__content.dark-reading .ds-pdf__page-shimmer {
+  background:
+    linear-gradient(
+      100deg,
+      hsl(220 13% 16%) 40%,
+      hsl(220 13% 22%) 50%,
+      hsl(220 13% 16%) 60%
+    );
+  background-size: 200% 100%;
+}
+
+@keyframes ds-pdf-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__page-shimmer {
+    animation: none;
+    background: hsl(var(--muted) / 0.3);
+  }
+}
+
+/* ============================================================================
+   加载中和错误状态
+   ============================================================================ */
+
+.ds-pdf__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 16px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ds-pdf__loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid hsl(var(--border));
+  border-top-color: hsl(var(--primary));
+  border-radius: 50%;
+  animation: ds-spin 1s linear infinite;
+}
+
+@keyframes ds-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__loading-spinner {
+    animation-duration: 2.5s;
+  }
+}
+
+/* 文档加载进度条（onLoadProgress，url 源可拿到 total 时显示） */
+.ds-pdf__load-progress {
+  width: min(240px, 60%);
+  height: 4px;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+  overflow: hidden;
+}
+
+.ds-pdf__load-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--primary));
+  transition: width 150ms ease;
+}
+
+.ds-pdf__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 12px;
+  color: hsl(var(--destructive));
+}
+
+/* ============================================================================
+   密码 PDF 内联解锁表单（居中内联，非模态）
+   ============================================================================ */
+
+.ds-pdf__password {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: auto;
+  padding: 32px 28px;
+  max-width: 320px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid hsl(var(--border) / 0.6);
+  background: hsl(var(--card));
+}
+
+.ds-pdf__password-icon {
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 4px;
+}
+
+.ds-pdf__password-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.ds-pdf__password-desc {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 8px;
+}
+
+.ds-pdf__password-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-size: 13px;
+}
+
+.ds-pdf__password-input:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 1px hsl(var(--ring));
+}
+
+.ds-pdf__password-input[aria-invalid='true'] {
+  border-color: hsl(var(--destructive) / 0.6);
+}
+
+.ds-pdf__password-error {
+  font-size: 12px;
+  color: hsl(var(--destructive));
+}
+
+.ds-pdf__password-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ============================================================================
+   搜索高亮
+   ============================================================================ */
+
+.ds-search-highlight {
+  background-color: hsl(var(--primary) / 0.3) !important;
+}
+
+.ds-search-highlight.current {
+  background-color: hsl(var(--primary) / 0.6) !important;
+}
+
+/* 页内搜索命中（customTextRenderer 注入的 <mark>）。
+   文本层文字本身透明，mark 仅提供底色；当前命中用更强的强调色 + 描边。 */
+.ds-pdf__page-wrapper .react-pdf__Page__textContent mark.ds-search-mark {
+  background-color: hsl(var(--primary) / 0.28);
+  color: transparent;
+  padding: 0;
+  border-radius: 2px;
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__textContent mark.ds-search-mark--current {
+  background-color: hsl(var(--primary) / 0.55);
+  outline: 1.5px solid hsl(var(--primary));
+  outline-offset: 0.5px;
+}
+
+/* 暗色阅读模式下页面底色变深，加大命中底色不透明度保持可辨识 */
+.ds-pdf__content.dark-reading mark.ds-search-mark {
+  background-color: hsl(var(--primary) / 0.45);
+}
+
+/* ============================================================================
+   双页视图
+   ============================================================================ */
+
+.ds-pdf__pages-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.ds-pdf__pages-virtualizer {
+  width: 100%;
+}
+
+.ds-pdf__page-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 16px;
+}
+
+.ds-pdf__page-row.single {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.ds-pdf__page-row.dual {
+  align-items: flex-start;
+}
+
+.ds-pdf__page-row .ds-pdf__page-wrapper {
+  margin-bottom: 0;
+}
+
+.ds-pdf__pages-container.dual {
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.ds-pdf__content.dual-page .ds-pdf__content-viewport {
+  justify-content: flex-start;
+}
+
+/* ============================================================================
+   全屏模式
+   ============================================================================ */
+
+.ds-pdf-viewer.fullscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-modal);
+  background: hsl(var(--background));
+}
+
+.ds-pdf-viewer.fullscreen .ds-pdf__content {
+  /* 从工具栏/进度条/safe-area token 派生（原 60px 魔数在移动端 48px 工具栏
+     + 刘海屏 safe-area 下会算错可视高度）；dvh 跟随移动端动态视口 */
+  height: calc(100dvh - var(--ds-pdf-toolbar-h) - var(--ds-pdf-progress-h) - var(--ds-pdf-safe-bottom));
+}
+
+.ds-pdf-viewer.fullscreen .ds-pdf__toolbar {
+  background: hsl(var(--background));
+}
+
+/* ============================================================================
+   文本选择样式增强
+   ============================================================================ */
+
+.ds-pdf__page-wrapper .react-pdf__Page__textContent {
+  opacity: 1;
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__textContent span {
+  color: transparent;
+  pointer-events: all;
+  cursor: text;
+}
+
+.ds-pdf__page-wrapper .react-pdf__Page__textContent span::selection {
+  background: hsl(var(--primary) / 0.4);
+  color: transparent;
+}
+
+/* ============================================================================
+   移动端响应式样式
+   ============================================================================ */
+
+/* 响应式：紧凑模式由 JS ResizeObserver 控制，无需 flex-wrap */
+@media (max-width: 639.98px) {
+  /* ≤640 侧滑 overlay 侧栏已移除：目录/缩略图改为 .ds-pdf__mobile-panel
+     全屏内联子屏（见下方「移动端内联子屏」段），TSX 在小屏不再渲染 .ds-pdf__sidebar */
+
+  /* 页面选择按钮紧凑化 */
+  .ds-pdf__select-btn {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    gap: 4px !important;
+  }
+
+  .ds-pdf__select-checkbox {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  /* 浮动计数器位置调整 */
+  .ds-pdf__floating-counter {
+    right: 8px !important;
+    bottom: 8px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+
+  /* 内容区调整 */
+  .ds-pdf__content-viewport {
+    padding: 8px;
+  }
+
+  .ds-pdf__page-wrapper {
+    margin-bottom: 8px;
+  }
+}
+
+/* ============================================================================
+   书签样式
+   ============================================================================ */
+
+/* 书签计数徽章 */
+.ds-bookmark-count {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+}
+
+/* 书签列表（原右下浮动面板已并入侧栏书签 tab，占满剩余高度） */
+.ds-bookmarks-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-bookmarks-list-viewport {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 空状态 */
+.ds-bookmarks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+}
+
+.ds-bookmarks-empty-icon {
+  opacity: 0.5;
+  margin-bottom: 12px;
+}
+
+.ds-bookmarks-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.ds-bookmarks-empty-hint {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-top: 4px !important;
+}
+
+/* 书签项：去框化呼吸行 + 左侧 2px 语义竖线 */
+.ds-bookmark-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px 7px 10px;
+  background: transparent;
+  border-radius: 0 6px 6px 0;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+  border: 0;
+  border-left: 2px solid transparent;
+}
+
+.ds-bookmark-item:hover {
+  background: hsl(var(--foreground) / 0.035);
+}
+
+.ds-bookmark-item.current {
+  border-left-color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.06);
+}
+
+.ds-bookmark-item.editing {
+  border-left-color: hsl(var(--ring));
+  background: hsl(var(--foreground) / 0.03);
+}
+
+.ds-bookmark-icon {
+  flex-shrink: 0;
+  color: hsl(var(--primary));
+  margin-top: 2px;
+}
+
+.ds-bookmark-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-bookmark-title {
+  font-size: 13px;
+  color: hsl(var(--foreground));
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.ds-bookmark-title-input {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 13px;
+  border: 1px solid hsl(var(--border) / 0.35);
+  border-radius: 4px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.ds-bookmark-title-input:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 1px hsl(var(--ring));
+}
+
+.ds-bookmark-meta {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+  margin-top: 3px;
+}
+
+/* 书签操作按钮 */
+.ds-bookmark-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+
+.ds-bookmark-item:hover .ds-bookmark-actions {
+  opacity: 1;
+}
+
+.ds-bookmark-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+
+.ds-bookmark-action-btn:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.ds-bookmark-delete-btn:hover {
+  background: hsl(var(--destructive) / .1);
+  color: hsl(var(--destructive));
+}
+
+/* ≤640 书签列表已改为全屏内联子屏，浮动面板规则不再需要；
+   徽章不再额外缩小（9px 不可读，保持基础 10px 下限） */
+
+/* ============================================================================
+   移动端（<768，与 App shell isSmallScreen 对齐）
+   ★ 2026-07-08 移动端审计：固定浮层避让底部工具栏与手势安全区
+   ============================================================================ */
+
+@media (max-width: 767.98px) {
+  /* 侧栏（含目录/缩略图/书签/批注 tab）：640–767.98 区间加宽
+     （≤640 已改为全屏内联子屏）。宽度规则只作用于打开态，
+     避免覆盖收起态的 width: 0。 */
+  .ds-pdf__sidebar--open {
+    width: min(280px, 82vw);
+  }
+
+  .ds-pdf__sidebar--open .ds-pdf__sidebar-inner {
+    width: min(280px, 82vw);
+  }
+}
+
+/* ============================================================================
+   触屏适配（pointer: coarse）
+   ★ 2026-07-08 移动端审计：hover-only 操作常显 + 触控目标放大
+   桌面鼠标环境不受影响
+   ============================================================================ */
+
+@media (pointer: coarse) {
+  /* 工具栏按钮 26px → 44px 触控目标（窄屏溢出由下方横向滚动兜底） */
+  .ds-btn {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .ds-btn-sm {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  /* 底栏高度变量提升到根：工具栏自身与浮层避让共用同一来源 */
+  .ds-pdf-viewer {
+    --ds-pdf-toolbar-h: 48px;
+    --ds-pdf-search-h: 48px;
+  }
+
+  /* 触屏下进度条略增高，便于拖动跳页 */
+  .ds-pdf__progress-bar {
+    height: 6px;
+  }
+
+  /* 细进度条命中区向上扩到约 44px（向下少扩，避免遮住底栏按钮顶部） */
+  .ds-pdf__progress-bar::before {
+    top: -18px;
+    bottom: -4px;
+  }
+
+  .ds-input {
+    width: 50px;
+    height: 44px;
+    /* iOS 聚焦输入框 <16px 会触发页面自动放大 */
+    font-size: 16px;
+  }
+
+  /* 搜索输入框同理：≥44px 触控高度 + 16px 防 iOS 聚焦缩放 */
+  .ds-pdf__search-bar .ds-search-input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  /* 菜单/目录行挂在 DsButton 上：lg 断点后 DsButton 压回 30px 固定高度
+     （border-box 下 padding 无法撑高），宽屏触屏平板需 min-height 兜底 ≥44px
+     （对照 library.css .fc-lib-row-actions 同范式） */
+  .ds-zoom-option,
+  .ds-more-item {
+    min-height: 44px;
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+
+  /* 基础层 display:block 在 min-height 撑高后文字会贴顶，coarse 下改 flex 垂直居中 */
+  .ds-zoom-option {
+    display: flex;
+    align-items: center;
+  }
+
+  /* 目录行保留 block（flex 容器上 text-overflow 失效）：
+     15px 内边距 + 14px 行高 = 44px，文字自然垂直居中 */
+  .ds-outline-item {
+    min-height: 44px;
+    padding-top: 15px;
+    padding-bottom: 15px;
+  }
+
+  /* 高亮颜色选择器放大（视觉 32px），浮动菜单内用伪元素扩命中到 44px
+     （32 + 2×6，与导图色板同范式）；gap 同步加大到 12px 使相邻命中区恰好
+     相接不重叠。底部 .ds-pdf__highlight-bar 内已有各自的伪元素覆盖，
+     列表/状态条中的色点为非交互元素，均不在此扩展 */
+  .ds-highlight-color {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ds-highlight-menu,
+  .ds-highlight-menu__row {
+    gap: 12px;
+  }
+
+  .ds-highlight-menu .ds-highlight-color {
+    position: relative;
+  }
+
+  .ds-highlight-menu .ds-highlight-color::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  /* hover-only 操作在触屏上永远不可见 → 常显（行内按钮 ≥44px） */
+  .ds-highlight-edit,
+  .ds-highlight-delete {
+    opacity: 1;
+    width: 44px;
+    height: 44px;
+  }
+
+  .ds-bookmark-actions {
+    opacity: 1;
+    /* 两个 44px 按钮并排：负 margin 抵消放大量
+       （上下 -10px 对齐行内边距使行高不膨胀，右 -8px 借用行内边距的宽度） */
+    margin: -10px -8px -10px 0;
+  }
+
+  .ds-bookmark-action-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* 「选择此页」按钮依赖 hover 显现，触屏常显 */
+  .ds-pdf__page-overlay {
+    opacity: 1;
+  }
+
+  /* stylelint-disable selector-class-pattern */
+
+  /* 学术阅读新增小图标按钮与分段胶囊在触屏下补齐 44×44px 触控热区 */
+  .ds-pdf__pinned-actions .ds-pdf__pinned-btn,
+  .ds-pdf__ref-preview-close,
+  .ds-pdf__jump-pill-close {
+    width: var(--touch-target-size, 44px);
+    height: var(--touch-target-size, 44px);
+    min-width: var(--touch-target-size, 44px);
+    min-height: var(--touch-target-size, 44px);
+  }
+
+  .ds-pdf__jump-pill-btn,
+  .ds-pdf__capture-mode-btn {
+    min-width: var(--touch-target-size, 44px);
+    min-height: var(--touch-target-size, 44px);
+    height: var(--touch-target-size, 44px);
+  }
+
+  /* stylelint-enable selector-class-pattern */
+}
+
+/* ============================================================================
+   触屏窄宽（360–480）底部工具栏溢出兜底
+   核心控件（缩放/页码）在 44px 触控目标下合计约 400px，360px 屏必然溢出。
+   同 app.css .modern-viewer-toolbar 的 N-6 方案：横向滚动 + 首尾 auto margin
+   （空间充足时等分居中，溢出时退化为可完整滚动到达两端）。
+   ============================================================================ */
+
+@media (pointer: coarse) and (max-width: 479.98px) {
+  .ds-pdf__toolbar {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .ds-pdf__toolbar > :first-child {
+    margin-left: auto;
+  }
+
+  .ds-pdf__toolbar > :last-child {
+    margin-right: auto;
+  }
+
+  /* 滚动容器内中间组不再收缩，交给横向滚动 */
+  .ds-pdf__toolbar-center {
+    flex-shrink: 0;
+  }
+
+  /* 上拉菜单改以 .ds-pdf-viewer 为定位基准：
+     否则作为横向滚动容器的后代会被 overflow 裁切。
+     （包含块在滚动容器之外的 absolute 后代不受其 overflow 裁切） */
+  .ds-pdf__toolbar-more,
+  .ds-zoom-menu {
+    position: static;
+  }
+
+  .ds-more-dropdown--up,
+  .ds-zoom-dropdown--up {
+    bottom: calc(var(--ds-pdf-toolbar-h) + var(--ds-pdf-progress-h) + var(--ds-pdf-safe-bottom) + 4px);
+    margin-bottom: 0;
+  }
+
+  .ds-more-dropdown--up {
+    right: 8px;
+  }
+
+  .ds-zoom-dropdown--up {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+/* ============================================================================
+   移动端内联子屏（≤640：目录/缩略图/书签/批注列表共用）
+   占满 viewer 容器（absolute inset-0），顶栏返回 + 标题/分段，非模态非抽屉
+   ============================================================================ */
+
+.ds-pdf__mobile-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  background: hsl(var(--background));
+  animation: ds-pdf-panel-in .16s ease;
+}
+
+@keyframes ds-pdf-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ds-pdf__mobile-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-bottom: 1px solid hsl(var(--border) / 0.35);
+  flex-shrink: 0;
+}
+
+.ds-pdf__mobile-panel-title {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 头部右侧占位，让居中的标题/分段与左侧返回按钮平衡 */
+.ds-pdf__mobile-panel-spacer {
+  width: 40px;
+  flex-shrink: 0;
+}
+
+/* 目录/缩略图分段切换 */
+.ds-pdf__mobile-panel-tabs {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px;
+  margin: 0 auto;
+  /* 4 个分段（目录/缩略图/书签/批注）需要比原双分段更宽的可用空间 */
+  max-width: 340px;
+  min-width: 0;
+  border-radius: 10px;
+  background: hsl(var(--muted) / 0.5);
+}
+
+/* tab 走 DsButton（规范），双类名选择器压过其基础 utility（触屏 44px 高度等） */
+.ds-pdf__mobile-panel-tabs .ds-pdf__mobile-panel-tab {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+  white-space: nowrap;
+}
+
+.ds-pdf__mobile-panel-tabs .ds-pdf__mobile-panel-tab:hover {
+  background: transparent;
+  color: hsl(var(--foreground));
+}
+
+.ds-pdf__mobile-panel-tabs .ds-pdf__mobile-panel-tab.active {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 1px 3px hsl(var(--ring) / 0.12);
+}
+
+/* 子屏内列表区占满剩余高度 */
+.ds-pdf__mobile-panel .ds-outline-content,
+.ds-pdf__mobile-panel .ds-thumbnails-content {
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-pdf__mobile-panel .ds-highlights-list,
+.ds-pdf__mobile-panel .ds-bookmarks-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-pdf__mobile-panel .ds-highlights-list-viewport,
+.ds-pdf__mobile-panel .ds-bookmarks-list-viewport {
+  padding: 8px 12px calc(8px + var(--ds-pdf-safe-bottom));
+}
+
+/* 触控行高 ≥44px */
+.ds-pdf__mobile-panel .ds-outline-item {
+  min-height: 44px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 15px;
+}
+
+.ds-pdf__mobile-panel .ds-bookmark-item,
+.ds-pdf__mobile-panel .ds-highlight-item {
+  min-height: 44px;
+}
+
+.ds-pdf__mobile-panel .ds-thumbnails-content-viewport {
+  padding: 12px 16px calc(12px + var(--ds-pdf-safe-bottom));
+  display: block;
+}
+
+.ds-pdf__mobile-panel .ds-outline-content-viewport {
+  padding-bottom: calc(8px + var(--ds-pdf-safe-bottom));
+}
+
+/* 缩略图网格：全宽 3 列 */
+.ds-thumbnails-grid-row {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.ds-thumbnails-grid-cell {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-thumbnails-grid-cell .ds-thumbnail-item {
+  height: 100%;
+}
+
+/* ============================================================================
+   移动端划词选色条（viewer 容器内 absolute bottom，非 fixed body 层）
+   ============================================================================ */
+
+.ds-pdf__highlight-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--ds-pdf-toolbar-h) + var(--ds-pdf-progress-h) + var(--ds-pdf-safe-bottom) + 10px);
+  z-index: 140;
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 12px;
+  background: hsl(var(--popover));
+  border: 1px solid hsl(var(--border));
+  box-shadow: 0 8px 24px hsl(var(--ring) / 0.12);
+}
+
+/* chrome 隐藏时选色条贴底（保留 safe-area） */
+.ds-pdf-viewer.chrome-hidden .ds-pdf__highlight-bar {
+  bottom: calc(var(--ds-pdf-progress-h) + var(--ds-pdf-safe-bottom) + 10px);
+}
+
+.ds-pdf__highlight-bar-label {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+/* 高亮操作条中的原文摘录（单行截断） */
+.ds-pdf__highlight-bar-text {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 12px;
+  color: hsl(var(--foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-pdf__highlight-bar--column {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.ds-pdf__highlight-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ds-pdf__highlight-bar .ds-highlight-color {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+}
+
+@media (max-width: 480px) {
+  .ds-pdf__highlight-bar {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .ds-pdf__highlight-bar-row {
+    gap: 6px;
+  }
+}
+
+/* 已废弃（0824 Wave2-B 第 4 轮划词收敛）：.ds-pdf__translation-panel
+   —— viewer 内建划词菜单的 A 链路翻译浮层，随该链路一并移除；
+   翻译现统一走共享层 SelectionToolbar 的 .ds-pdf__selection-panel（下方区块）。
+   .ds-highlight-menu__divider（色板与动作按钮的分隔线）在上方
+   「划词/高亮浮动菜单」区块统一定义，此处不再重复 */
+
+/* 划词结果面板（解释 / 翻译）样式见 selection-panel.css（PDF 与 EPUB 共用，随 PdfSelectionActions 加载） */
+
+/* ============================================================================
+   Reduced motion（置于文件末尾，覆盖上方所有 media 块内的过渡声明）
+   ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__sidebar,
+  .ds-pdf__progress-fill,
+  .ds-thumbnail-item,
+  .ds-outline-item,
+  .ds-pdf__sidebar-tab,
+  .ds-pdf__mobile-panel-tab {
+    transition: none;
+  }
+
+  .ds-pdf__mobile-panel {
+    animation: none;
+  }
+}
+
+/* 关联 tab：引用此资料的笔记 / 讨论过它的对话（资料侧反查） */
+.ds-pdf-related {
+  flex: 1;
+  min-height: 0;
+}
+
+.ds-pdf-related-viewport {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 8px;
+}
+
+.ds-pdf-related-section h4 {
+  margin: 0 0 4px;
+  padding: 0 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.ds-pdf-related-empty {
+  margin: 0;
+  padding: 2px 6px;
+  color: hsl(var(--muted-foreground) / 80%);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ds-pdf-related-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px 5px 10px;
+  border: 0;
+  border-left: 2px solid hsl(var(--primary) / 0.5);
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+
+.ds-pdf-related-item:hover { background: hsl(var(--foreground) / 0.035); }
+.ds-pdf-related-item:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.ds-pdf-related-item svg { flex-shrink: 0; color: hsl(var(--muted-foreground)); }
+.ds-pdf-related-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-pdf-related-meta {
+  flex-shrink: 0;
+  color: hsl(var(--muted-foreground));
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .ds-pdf-related-item { min-height: 44px; }
+}
+
+/* 引用定位：被引用的原文片段闪烁高亮（文本层 span 默认透明，这里给出底色） */
+.textLayer span.ds-pdf-quote-flash,
+.react-pdf__Page__textContent span.ds-pdf-quote-flash {
+  border-radius: 2px;
+  background: hsl(var(--warning, 45 95% 55%) / 0.42);
+  animation: ds-pdf-quote-flash 2.4s ease-out both;
+}
+
+@keyframes ds-pdf-quote-flash {
+  0%, 60% { background: hsl(var(--warning, 45 95% 55%) / 0.48); }
+  100% { background: hsl(var(--warning, 45 95% 55%) / 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .textLayer span.ds-pdf-quote-flash,
+  .react-pdf__Page__textContent span.ds-pdf-quote-flash { animation: none; }
+}
+
+/* stylelint-disable selector-class-pattern */
+
+/* 框选提问与提取：盖在页面视口上方的覆盖层（只在框选模式挂载，位置由组件按视口测量） */
+.ds-pdf__capture-layer {
+  position: absolute;
+  z-index: 140;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  background: hsl(var(--foreground) / 4%);
+}
+
+.ds-pdf__capture-layer[data-busy='true'] {
+  cursor: progress;
+}
+
+.ds-pdf__capture-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  z-index: 2;
+  cursor: default;
+}
+
+.ds-pdf__capture-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border) / 35%);
+  background: hsl(var(--popover) / 96%);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-content-elevated);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ds-pdf__capture-mode-btn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ds-pdf__capture-mode-btn:hover:not(:disabled) {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent) / 65%);
+}
+
+.ds-pdf__capture-mode-btn--active {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.ds-pdf__capture-mode-btn--active:hover:not(:disabled) {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.ds-pdf__capture-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border) / 35%);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--shadow-content-elevated);
+  font-size: var(--font-size-sm);
+  cursor: default;
+}
+
+.ds-pdf__capture-hint > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-pdf__capture-rect {
+  position: absolute;
+  border: 1.5px solid hsl(var(--primary));
+  border-radius: 2px;
+  background: hsl(var(--primary) / 12%);
+  pointer-events: none;
+}
+
+.ds-pdf__capture-result {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 24px));
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border) / 35%);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--shadow-shell-floating);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 3;
+  cursor: default;
+}
+
+.ds-pdf__capture-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid hsl(var(--border) / 35%);
+}
+
+.ds-pdf__capture-result-title {
+  font-size: var(--font-size-ui);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.ds-pdf__capture-result-meta {
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+}
+
+.ds-pdf__capture-result-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 84px;
+  max-height: 220px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--border) / 35%);
+  background: hsl(var(--muted) / 45%);
+  color: hsl(var(--foreground));
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  outline: none;
+}
+
+.ds-pdf__capture-result-textarea:focus {
+  border-color: hsl(var(--primary) / 60%);
+}
+
+.ds-pdf__capture-result-empty {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: hsl(var(--muted) / 40%);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+}
+
+.ds-pdf__capture-result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid hsl(var(--border) / 35%);
+}
+
+/* ============================================================================
+   Wave 2 学术论文增强：裁白边容器、文内引用就地预览卡、画中画钉图对照、进度条热力刻度
+   ============================================================================ */
+
+/* 1. 紧凑裁白边外框：保持内层 .ds-pdf__page-wrapper 原始坐标不变，仅裁切四周冗余留白 */
+.ds-pdf__page-crop-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: var(--shadow-content-elevated);
+  background: hsl(var(--background));
+}
+
+.ds-pdf__content.dark-reading .ds-pdf__page-crop-frame {
+  background: hsl(220deg 13% 16%);
+}
+
+.ds-pdf__page-crop-frame:hover .ds-pdf__page-overlay,
+.ds-pdf__page-crop-frame .ds-pdf__page-overlay:has(.selected) {
+  opacity: 1;
+}
+
+/* 2. 文内引用 / 图表 / 公式就地预览小卡片 */
+.ds-pdf__ref-preview-card {
+  z-index: 160;
+  width: min(380px, calc(100vw - 24px));
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border) / 35%);
+  background: hsl(var(--popover) / 98%);
+  color: hsl(var(--popover-foreground));
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-shell-floating);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ds-pdf__ref-preview-card--mobile {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  width: auto;
+  bottom: calc(var(--ds-pdf-toolbar-h, 40px) + var(--ds-pdf-progress-h, 3px) + var(--ds-pdf-safe-bottom, 0px) + 12px);
+}
+
+.ds-pdf-viewer.chrome-hidden .ds-pdf__ref-preview-card--mobile {
+  bottom: calc(var(--ds-pdf-progress-h, 3px) + var(--ds-pdf-safe-bottom, 0px) + 12px);
+}
+
+.ds-pdf__ref-preview-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid hsl(var(--border) / 35%);
+}
+
+.ds-pdf__ref-preview-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+  flex-shrink: 0;
+}
+
+.ds-pdf__ref-preview-badge {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: hsl(var(--primary) / 10%);
+}
+
+.ds-pdf__ref-preview-page {
+  font-size: var(--font-size-xs);
+  color: hsl(var(--muted-foreground));
+  margin-left: auto;
+}
+
+.ds-pdf__ref-preview-close {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+}
+
+.ds-pdf__ref-preview-snippet {
+  margin: 0;
+  font-size: var(--font-size-ui);
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 92%);
+  max-height: 156px;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+}
+
+.ds-pdf__ref-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid hsl(var(--border) / 35%);
+}
+
+/* 3. 画中画图表钉住对照浮窗 */
+.ds-pdf__pinned-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 125;
+}
+
+.ds-pdf__pinned-card {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 8px;
+  border: 1px solid hsl(var(--border) / 35%);
+  background: hsl(var(--popover) / 96%);
+  color: hsl(var(--popover-foreground));
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-shell-floating);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ds-pdf__pinned-card--collapsed {
+  border-radius: 999px;
+}
+
+.ds-pdf__pinned-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px 5px 9px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  border-bottom: 1px solid hsl(var(--border) / 35%);
+}
+
+.ds-pdf__pinned-card--collapsed .ds-pdf__pinned-header {
+  border-bottom: none;
+}
+
+.ds-pdf__pinned-header:active {
+  cursor: grabbing;
+}
+
+.ds-pdf__pinned-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+  flex-shrink: 0;
+}
+
+.ds-pdf__pinned-page {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: hsl(var(--primary));
+  flex-shrink: 0;
+}
+
+.ds-pdf__pinned-title {
+  font-size: var(--font-size-xs);
+  color: hsl(var(--foreground) / 88%);
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-pdf__pinned-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.ds-pdf__pinned-actions .ds-pdf__pinned-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+}
+
+.ds-pdf__pinned-body {
+  padding: 6px;
+  background: hsl(var(--muted) / 35%);
+  max-height: 280px;
+  overflow: auto;
+}
+
+.ds-pdf__pinned-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  background: hsl(var(--background));
+}
+
+.ds-pdf-viewer:has(.ds-pdf__content.dark-reading) .ds-pdf__pinned-img {
+  background: hsl(220deg 13% 16%);
+  filter: invert(0.93) hue-rotate(180deg);
+}
+
+@media (pointer: coarse) {
+  .ds-pdf__pinned-actions .ds-pdf__pinned-btn,
+  .ds-pdf__ref-preview-close {
+    width: var(--touch-target-size, 44px);
+    height: var(--touch-target-size, 44px);
+    min-width: var(--touch-target-size, 44px);
+    min-height: var(--touch-target-size, 44px);
+  }
+
+  .ds-pdf__capture-mode-btn {
+    min-width: var(--touch-target-size, 44px);
+    min-height: var(--touch-target-size, 44px);
+    height: var(--touch-target-size, 44px);
+  }
+}
+
+/* 4. 进度条五色语义批注与搜索命中微刻度点 */
+.ds-pdf__progress-tick {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: hsl(var(--primary));
+  box-shadow: 0 0 0 1px hsl(var(--background));
+  z-index: 2;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.ds-pdf__progress-tick:hover {
+  transform: translate(-50%, -50%) scale(1.45);
+}
+
+.ds-pdf__progress-tick--search {
+  background: hsl(var(--primary));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__progress-tick {
+    transition: none;
+  }
+}
+
+/* stylelint-enable selector-class-pattern */
+
+/* The upper rail holds document actions. The lower rail only turns pages. */
+.ds-pdf__toolbar--top {
+  position: relative;
+  z-index: 160;
+  justify-content: space-between;
+  height: var(--ds-pdf-toolbar-h);
+  padding: 0 8px;
+  border-top: 0;
+  border-bottom: 1px solid hsl(var(--border) / 0.35);
+  backdrop-filter: none;
+}
+
+.ds-pdf__toolbar--top > :first-child,
+.ds-pdf__toolbar--top > :last-child {
+  margin: 0;
+}
+
+.ds-pdf__toolbar--top .ds-pdf__toolbar-more,
+.ds-pdf__toolbar--top .ds-zoom-menu {
+  position: relative;
+}
+
+.ds-pdf__toolbar--top .ds-zoom-dropdown--top {
+  left: auto;
+  right: 0;
+  transform: none;
+  min-width: 138px;
+  max-height: min(58vh, 410px);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-shell-control, 12px);
+  background: hsl(var(--popover));
+  box-shadow: 0 4px 12px hsl(var(--ring) / 0.1);
+  z-index: 100;
+}
+
+.ds-pdf__zoom-steps {
+  display: flex;
+  justify-content: space-around;
+}
+
+.ds-pdf__toolbar--bottom {
+  height: calc(34px + var(--ds-pdf-safe-bottom));
+}
+
+.ds-pdf__toolbar--bottom .ds-pdf__toolbar-center {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.ds-pdf__toolbar--bottom [role='alert'] {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 10;
+  padding: 4px 8px;
+  border-radius: var(--radius-shell-control, 12px);
+  background: hsl(var(--popover));
+  box-shadow: 0 2px 8px hsl(var(--ring) / 0.1);
+}
+
+.ds-pdf-viewer.chrome-hidden .ds-pdf__toolbar--top {
+  display: none;
+}
+
+.ds-pdf__document-overlay {
+  top: var(--ds-pdf-toolbar-h);
+}
+
+@container (max-width: 310px) {
+  .ds-pdf__toolbar--top {
+    padding-inline: 4px;
+  }
+}
+
+/* stylelint-disable selector-class-pattern */
+
+/* 页面重矢量/大幅面 CAD 渲染态舞台与非阻塞慢页提示徽章 */
+.ds-pdf__canvas-stage {
+  position: relative;
+  display: block;
+}
+
+.ds-pdf__page-rendering-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background:
+    linear-gradient(
+      100deg,
+      hsl(var(--muted) / 68%) 38%,
+      hsl(var(--muted) / 92%) 50%,
+      hsl(var(--muted) / 68%) 62%
+    );
+  background-size: 200% 100%;
+  animation: ds-pdf-shimmer 1.4s ease-in-out infinite;
+}
+
+/* 同一页已有上一帧画面时的重绘态：仅展示慢页徽章，不盖白遮罩，保持旧帧可见 */
+.ds-pdf__page-rendering-overlay--revalidating {
+  background: transparent;
+  animation: none;
+}
+
+.ds-pdf__content.dark-reading .ds-pdf__page-rendering-overlay {
+  background:
+    linear-gradient(
+      100deg,
+      hsl(220deg 13% 16%) 40%,
+      hsl(220deg 13% 22%) 50%,
+      hsl(220deg 13% 16%) 60%
+    );
+  background-size: 200% 100%;
+}
+
+.ds-pdf__content.dark-reading .ds-pdf__page-rendering-overlay--revalidating {
+  background: transparent;
+  animation: none;
+}
+
+.ds-pdf__page-rendering-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--border) / 50%);
+  background: hsl(var(--popover) / 92%);
+  backdrop-filter: blur(8px);
+  color: hsl(var(--popover-foreground));
+  font-size: 12px;
+  line-height: 1.3;
+  box-shadow: 0 4px 14px hsl(var(--ring) / 14%);
+}
+
+.ds-pdf__page-rendering-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid hsl(var(--border));
+  border-top-color: hsl(var(--primary));
+  flex-shrink: 0;
+  animation: ds-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-pdf__page-rendering-overlay {
+    animation: none;
+    background: hsl(var(--muted) / 28%);
+  }
+
+  .ds-pdf__page-rendering-spinner {
+    animation-duration: 2.5s;
+  }
+}
+
+/* Workbench 并排窄分屏容器响应式（420px–560px）：紧凑工具栏、搜索栏、侧栏与弹层钳位，零横向裁切 */
+@container (max-width: 560px) {
+  .ds-pdf__toolbar {
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-inline: 6px;
+    gap: 2px;
+  }
+
+  .ds-pdf__toolbar-left,
+  .ds-pdf__toolbar-right {
+    min-width: 0;
+    gap: 1px;
+  }
+
+  .ds-toolbar-divider {
+    margin: 0 1px;
+  }
+
+  .ds-zoom-readout {
+    min-width: 2.6rem;
+    font-size: 11.5px;
+  }
+
+  .ds-more-dropdown,
+  .ds-paper-guide-dropdown,
+  .ds-pdf__toolbar--top .ds-zoom-dropdown--top {
+    max-width: calc(100cqi - 16px);
+  }
+
+  .ds-more-item {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ds-pdf__search-bar {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .ds-pdf__search-bar .ds-search-input {
+    padding: 0 8px;
+  }
+
+  .ds-search-info {
+    min-width: 0;
+    max-width: 116px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11.5px;
+  }
+
+  .ds-pdf__sidebar--open,
+  .ds-pdf__sidebar--open .ds-pdf__sidebar-inner {
+    width: 204px;
+  }
+
+  .ds-pdf__sidebar-tabs {
+    padding: 4px 6px;
+    gap: 1px;
+  }
+
+  .ds-pdf__sidebar-tabs .ds-pdf__sidebar-tab {
+    min-width: 26px;
+    padding: 0 4px;
+  }
+
+  .ds-annotations-export {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ds-pdf__content-viewport {
+    padding: 10px;
+  }
+
+  .ds-pdf__scanned-banner,
+  .ds-pdf__highlight-mode-bar {
+    padding: 5px 8px;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+
+  .ds-pdf__jump-pill {
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
+
+  .ds-pdf__ref-preview-card {
+    width: min(360px, calc(100cqi - 16px));
+  }
+}
+
+/* S3: LiquidText 460px 分屏容器（<=540px）：侧栏采用合成层滑出抽屉不挤压画布，工具栏紧凑零裁切 */
+@container (max-width: 540px) {
+  .ds-pdf__sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 45;
+    width: min(240px, calc(100cqi - 32px));
+    max-width: min(260px, calc(100cqi - 32px));
+    border-right: 1px solid hsl(var(--border) / 0.55);
+    background: hsl(var(--popover));
+    box-shadow: 8px 0 24px hsl(var(--ring) / 0.16);
+    transform: translate3d(-100%, 0, 0);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .ds-pdf__sidebar--open {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  .ds-pdf__sidebar--open .ds-pdf__sidebar-inner {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .ds-pdf__toolbar {
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-inline: 4px;
+    gap: 1px;
+  }
+
+  .ds-pdf__toolbar--top {
+    justify-content: space-between;
+    padding-inline: 4px;
+    gap: 2px;
+  }
+
+  .ds-pdf__toolbar-left,
+  .ds-pdf__toolbar-center,
+  .ds-pdf__toolbar-right {
+    min-width: 0;
+    gap: 1px;
+  }
+
+  .ds-pdf__toolbar .ds-btn {
+    min-width: 24px;
+    height: 24px;
+    padding: 2px;
+  }
+
+  .ds-pdf__toolbar .ds-toolbar-divider {
+    display: none;
+  }
+
+  .ds-pdf__toolbar .ds-zoom-readout {
+    min-width: 2.35rem;
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+
+  .ds-pdf__toolbar .ds-input {
+    width: 38px;
+    font-size: 11.5px;
+  }
+
+  .ds-pdf__toolbar .ds-page-total {
+    font-size: 11.5px;
+  }
+
+  .ds-highlight-menu--action {
+    max-width: min(320px, calc(100cqi - 16px));
+  }
+
+  .ds-pdf__selection-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: calc(100cqi - 16px);
+  }
+}
+
+@container (max-width: 440px) {
+  .ds-pdf__toolbar--top {
+    padding-inline: 4px;
+    gap: 1px;
+  }
+
+  .ds-pdf__toolbar--bottom {
+    padding-inline: 4px;
+  }
+
+  .ds-zoom-readout {
+    min-width: 2.35rem;
+    font-size: 11px;
+  }
+
+  .ds-page-input {
+    gap: 3px;
+  }
+
+  .ds-input {
+    width: 38px;
+    font-size: 11.5px;
+  }
+
+  .ds-page-total {
+    font-size: 11.5px;
+  }
+
+  .ds-pdf__toolbar--bottom [role='alert'] {
+    max-width: calc(100cqi - 16px);
+    white-space: normal;
+  }
+
+  .ds-pdf__search-bar {
+    gap: 3px;
+    padding: 0 6px;
+  }
+
+  .ds-search-icon {
+    display: none;
+  }
+
+  .ds-pdf__search-bar .ds-search-input {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+
+  .ds-search-info {
+    max-width: 84px;
+    font-size: 11px;
+  }
+
+  .ds-pdf__content-viewport {
+    padding: 8px;
+  }
+
+  .ds-pdf__mobile-panel-header {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+
+  .ds-pdf__mobile-panel-spacer {
+    display: none;
+  }
+
+  .ds-pdf__mobile-panel-tabs {
+    gap: 2px;
+    padding: 2px;
+    max-width: none;
+  }
+
+  .ds-pdf__mobile-panel-tabs .ds-pdf__mobile-panel-tab {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
+  .ds-pdf__highlight-bar {
+    left: 6px;
+    right: 6px;
+    max-width: calc(100% - 12px);
+    padding: 6px 8px;
+    gap: 4px 6px;
+  }
+
+  .ds-pdf__jump-pill-btn {
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+}
+
+@media (pointer: coarse) {
+  .ds-pdf__toolbar--top {
+    overflow: visible;
+  }
+
+  .ds-pdf__toolbar--bottom {
+    height: calc(48px + var(--ds-pdf-safe-bottom));
+  }
+
+  .ds-input {
+    width: 50px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .ds-pdf__search-bar .ds-search-input {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+
+/* stylelint-enable selector-class-pattern */

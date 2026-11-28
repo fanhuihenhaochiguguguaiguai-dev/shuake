@@ -1,0 +1,124 @@
+/* =========================================
+   Global Typography (clean-inspired)
+   ========================================= */
+
+/* 
+ * 设计原则:
+ * 1. 系统字体优先 - 原生感、性能好
+ * 2. 适中行高 (1.5) - 常见正文标准
+ * 3. 无额外字间距 - 干净简洁
+ * 4. 中文优化 - 自动 fallback
+ */
+
+html, body, #root {
+	font-family: var(--font-family), var(--font-math-fallback), sans-serif;
+	font-size: var(--font-size-base);
+	line-height: var(--line-height-normal);
+	font-weight: var(--font-weight-normal);
+	letter-spacing: var(--letter-spacing-normal);
+	text-rendering: optimizeLegibility;
+}
+
+/* 移动端/触屏：root 提到 16px。
+ * 问题：上方 `font-size: var(--font-size-base)`（=14px）后加载压过 tailwind.css 的
+ * `html { font-size: calc(16px * --font-size-scale) }`，root 恒为 14px，导致所有
+ * rem 尺寸（tailwind min-h-10/11、h-*、p-*）缩水 12.5%——标称 40/44px 的触控目标
+ * 实测仅 35/38.5px，低于 Apple HIG 44pt / Material 48dp。
+ * 桌面端保持 14px 紧凑密度不变；移动端 16px root 让 rem 恢复标称值。
+ * 断点与切壳断点（useIsMobile <768）及 CrepeEditor.css 移动段惯例对齐。
+ * 注：UI 字号 token（--font-size-sm/base/ui）是 px 基准，不受影响——文字密度
+ * 不变，只有 rem 容器/间距/触控目标放大。 */
+@media (max-width: 767.98px), (pointer: coarse) {
+	html {
+		font-size: calc(16px * var(--font-size-scale, 1));
+	}
+}
+
+html[data-font-smoothing="macos-native"] body {
+	-webkit-font-smoothing: auto;
+	-moz-osx-font-smoothing: auto;
+}
+
+html[data-font-smoothing="macos-grayscale"] body {
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* 中文环境优化 */
+:lang(zh), :lang(zh-CN), :lang(zh-Hans) {
+	font-family: var(--font-family-cn);
+}
+
+/* CSS Text Level 4 中西文混排光学微距 */
+:where(.markdown-body, .chat-prose, body):lang(zh) {
+	text-autospace: normal;
+}
+
+/* 源码、公式、编辑器与输入框保留字面间距 */
+:where(:lang(zh)):where(
+	pre, code, kbd, samp, input, textarea, .font-mono, .cm-editor,
+	.katex, svg, canvas, [contenteditable="true"], [style*="monospace"],
+	pre *, code *, kbd *, samp *, .font-mono *, .cm-editor *,
+	.katex *, svg *, [contenteditable="true"] *, [style*="monospace"] *
+) {
+	text-autospace: no-autospace;
+}
+
+/* 表单元素继承字体 */
+button, input, select, textarea {
+	font-family: inherit;
+	font-size: inherit;
+}
+
+/* 标题系统默认字号已迁入 tailwind.css 的 @layer base，确保 Tailwind @layer utilities
+ *（如 .text-ui / .text-base / .text-sm）正常覆写默认字号。 */
+
+/* 代码字体 */
+code, pre, kbd, samp {
+	font-family: var(--font-mono);
+	font-size: 0.9em;
+}
+
+/* 小号文本 */
+small, .text-sm {
+	font-size: var(--font-size-sm);
+}
+
+/* 辅助文本 */
+.text-muted {
+	color: hsl(var(--muted-foreground));
+	font-size: var(--font-size-sm);
+}
+
+/* UI 文本 - 侧边栏、菜单、按钮标签等
+ *
+ * 与 Tailwind 的 text-ui 工具类（tailwind.config.js fontSize.ui →
+ * --font-size-ui = 13px × --font-size-scale）是同一个类名。本文件在 App.tsx
+ * 里晚于 tailwind.css 引入，未加 :where() 时这条规则会盖掉工具类，导致
+ * text-ui 实际渲染成 12px，并顺带压掉同元素上的 font-* / tracking-* 工具类。
+ *
+ * 现在：字号对齐 --font-size-ui（与工具类同值，二者谁赢都是 13px 且吃
+ * 字号缩放），并用 :where() 把特异性归零，weight / letter-spacing 退化成
+ * 可被任意工具类覆盖的默认值。
+ */
+:where(.text-ui) {
+	font-size: var(--font-size-ui);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--letter-spacing-normal);
+}
+
+/* study-ui 对齐：仅侧边栏范围使用更贴近参考项目的字体栈 */
+.font-sidebar-study-ui {
+	font-family: ui-sans-serif, system-ui, var(--font-math-fallback), sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	font-weight: var(--font-weight-normal);
+	font-synthesis: none;
+	--sidebar-study-surface: var(--sidebar);
+	--sidebar-study-hover: var(--interactive-hover);
+	--sidebar-study-selected: var(--interactive-selected);
+	--sidebar-study-border: var(--sidebar-border);
+}
+
+/* 对话与 Markdown 正文显式保留数学符号回退字体（≠, ≤, ≥, ≈, ∈, ∀, ∃, →, ∞, ∫, ∑） */
+:where(.markdown-body, .chat-prose, .markdown-content) {
+	font-family: var(--chat-font-family, var(--font-family)), var(--font-math-fallback), sans-serif;
+}

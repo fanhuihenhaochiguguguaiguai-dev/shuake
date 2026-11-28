@@ -1,0 +1,86 @@
+/**
+ * Crepe Editor Stylesheet Entrypoint
+ *
+ * Cascade strategy:
+ * - Vendor styles from @milkdown/crepe/theme/common/style.css live inside
+ *   `@layer crepe-vendor` (frame.css / frame-dark.css are omitted because
+ *   crepe-tokens.css maps 100% of --crepe-* variables to project tokens).
+ * - All modular stylesheets below are unlayered, so they deterministically
+ *   override vendor styles without `!important` debt.
+ */
+
+@layer crepe-vendor;
+
+@import '@milkdown/crepe/theme/common/style.css' layer(crepe-vendor);
+@import './styles/crepe-tokens.css';
+@import './styles/crepe-prose.css';
+@import './styles/crepe-code.css';
+@import './styles/crepe-chrome.css';
+@import './styles/crepe-overlays.css';
+@import './styles/crepe-print.css';
+
+/* ===== Core Layout & Mobile Contracts (verified directly by visual contract tests) ===== */
+
+/* Milkdown wraps tables in .tableWrapper; keep wide study tables inside the document pane. */
+/* stylelint-disable-next-line selector-class-pattern */
+.crepe-editor-wrapper .tableWrapper {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* stylelint-disable media-feature-range-notation */
+
+/* Touch/narrow viewports: notes pane chrome actions expand to >=44px hit targets,
+   and popover text inputs stay >=16px to prevent mobile WebView auto-zoom. */
+@media (max-width: 767.98px), (pointer: coarse) {
+  .notes-crepe-shell .notes-editor-chrome-row button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .crepe-editor-wrapper .milkdown .milkdown-link-edit input,
+  .crepe-editor-wrapper .milkdown .milkdown-code-block .search-box input {
+    font-size: 16px;
+  }
+
+  .notes-crepe-shell .notes-editor-chrome-row button svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+/* Narrow viewports: adapt image upload block and truncate single-line body placeholder. */
+@media (max-width: 767.98px) {
+  .crepe-editor-wrapper .milkdown .milkdown-image-block .image-edit {
+    height: auto;
+    min-height: 48px;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  :where(.crepe-editor-wrapper) .milkdown .milkdown-image-block .image-edit .link-importer {
+    min-width: 0;
+  }
+
+  :where(.crepe-editor-wrapper) .milkdown-image-block .image-edit .link-importer .placeholder {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  :where(.crepe-editor-wrapper .milkdown-image-block) .image-edit .link-importer .placeholder .text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .crepe-editor-wrapper .milkdown .crepe-placeholder::before {
+    display: block;
+    height: auto;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+/* stylelint-enable media-feature-range-notation */

@@ -1,0 +1,780 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DsButton } from '@/components/ui/DsButton';
+import { formatDistanceToNow } from 'date-fns';
+import { zhCN, enUS } from 'date-fns/locale';
+import { Star, DotsThree, Check, ArrowCounterClockwise, Trash } from '@phosphor-icons/react';
+import {
+  IllustratedNoteIcon,
+  IllustratedTextbookIcon,
+  IllustratedExamIcon,
+  IllustratedEssayIcon,
+  IllustratedTranslationIcon,
+  IllustratedMindmapIcon,
+  IllustratedFolderIcon,
+  IllustratedImageIcon,
+  IllustratedGenericFileIcon,
+  type ResourceIconProps,
+} from '../../icons';
+import { cn } from '@/lib/utils';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
+import type { DstuNode, DstuNodeType } from '@/dstu/types';
+import type { ViewMode } from '../../stores/finderStore';
+import { InlineEditText } from '../InlineEditText';
+import { localizeEssayTitle } from '@/essay-grading/modeI18n';
+import { renderProceduralTextCoverDataUrl } from '../../utils/proceduralTextCover';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+
+export interface FinderFileItemProps {
+  item: DstuNode;
+  viewMode: ViewMode;
+  isSelected: boolean;
+  /** ★ 当前在应用面板中打开（高亮显示） */
+  isActive?: boolean;
+  onSelect: (mode: 'single' | 'toggle' | 'range') => void;
+  onOpen: () => void;
+  onContextMenu: (e: React.MouseEvent) => void;
+  isDragOverlay?: boolean;
+  isDragging?: boolean;
+  /** 拖拽悬停在此项上（只对文件夹有效） */
+  isDropTarget?: boolean;
+  /** spring-load 预备高亮（悬停文件夹倒计时中） */
+  isSpringLoading?: boolean;
+  /** 是否正在内联编辑 */
+  isEditing?: boolean;
+  /** 内联编辑确认回调 */
+  onEditConfirm?: (newName: string) => void;
+  /** 内联编辑取消回调 */
+  onEditCancel?: () => void;
+  /** ★ 紧凑模式（隐藏时间和大小列） */
+  compact?: boolean;
+  /** ★ 高亮标记（如已关联/已选中） */
+  isHighlighted?: boolean;
+  /** ★ 多选模式：触屏单击只切换选中，不再同时触发打开（避免文件夹 toggle+导航双触发） */
+  multiSelectMode?: boolean;
+  /** 仅显示用名称（如记忆系统文件夹本地化）；内联重命名仍编辑 item.name */
+  displayName?: string;
+  /** 回收站视图：展示显式行内「恢复」「永久删除」操作 */
+  isTrashView?: boolean;
+  onRestore?: () => void;
+  onPermanentDelete?: () => void;
+}
+
+interface SortableFinderFileItemProps extends FinderFileItemProps {
+  id: string;
+  enableDrag?: boolean;
+  /** 是否有活跃拖拽会话；false 时强制清零 isDropTarget/isSpringLoading 防止残留边框 */
+  isDragActive?: boolean;
+}
+
+/** 有类型标签的资源类型（folder 不显示标签）；文案走 i18n indexStatus.resourceType.* */
+const LABELED_TYPES: ReadonlySet<DstuNodeType> = new Set([
+  'note', 'textbook', 'exam', 'translation', 'essay', 'image', 'file', 'mindmap', 'retrieval',
+] as DstuNodeType[]);
+
+// ★ 记忆系统改造：从笔记 tags 中提取记忆元数据（文案走 i18n finder.memoryMeta.*）
+const MEMORY_TYPE_STYLES: Record<string, string> = {
+  fact: 'bg-info/10 text-info',
+  study: 'bg-success/10 text-success',
+  note: 'bg-primary/10 text-primary',
+};
+const MEMORY_PURPOSE_STYLES: Record<string, string> = {
+  internalized: 'bg-warning/10 text-warning',
+  supplementary: 'bg-muted text-muted-foreground',
+  systemic: 'bg-destructive/10 text-destructive',
+};
+
+function extractMemoryMeta(tags: string[] | undefined) {
+  if (!tags || tags.length === 0) return null;
+  const typeTag = tags.find(t => t.startsWith('_type:'));
+  if (!typeTag) return null; // 不是记忆笔记
+  const memoryType = typeTag.slice(6);
+  const purposeTag = tags.find(t => t.startsWith('_purpose:'));
+  const memoryPurpose = purposeTag ? purposeTag.slice(9) : 'memorized';
+  const isImportant = tags.includes('_important');
+  return { memoryType, memoryPurpose, isImportant };
+}
+
+/** 自定义 SVG 图标映射 */
+const TYPE_CUSTOM_ICONS: Record<DstuNodeType, React.FC<ResourceIconProps>> = {
+  folder: IllustratedFolderIcon,
+  note: IllustratedNoteIcon,
+  textbook: IllustratedTextbookIcon,
+  exam: IllustratedExamIcon,
+  translation: IllustratedTranslationIcon,
+  essay: IllustratedEssayIcon,
+  image: IllustratedImageIcon,
+  file: IllustratedGenericFileIcon,
+  retrieval: IllustratedGenericFileIcon,
+  mindmap: IllustratedMindmapIcon,
+};
+
+/**
+ * FinderFileItem - 文件列表项组件
+ * 
+ * 使用 React.memo 优化，避免父组件重渲染时不必要的子组件重渲染
+ * 比较策略：默认浅比较（props 中的回调应由父组件使用 useCallback 稳定化）
+ */
+export const FinderFileItem = React.memo(function FinderFileItem({
+  item,
+  viewMode,
+  isSelected,
+  isActive = false,
+  onSelect,
+  onOpen,
+  onContextMenu,
+  isDragOverlay = false,
+  isDragging = false,
+  isDropTarget = false,
+  isSpringLoading = false,
+  isEditing = false,
+  onEditConfirm,
+  onEditCancel,
+  compact = false,
+  isHighlighted = false,
+  multiSelectMode = false,
+  displayName,
+  isTrashView = false,
+  onRestore,
+  onPermanentDelete,
+}: FinderFileItemProps) {
+  const { t, i18n } = useTranslation(['learningHub', 'common']);
+  const [confirmingPermanentDelete, setConfirmingPermanentDelete] = useState(false);
+
+  useEffect(() => {
+    setConfirmingPermanentDelete(false);
+  }, [item.id, isTrashView, isEditing]);
+
+  useEffect(() => {
+    if (!confirmingPermanentDelete) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setConfirmingPermanentDelete(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [confirmingPermanentDelete]);
+
+  const permanentDeleteLabel = t('common:delete_permanently', { defaultValue: '彻底删除' });
+  const cancelLabel = t('common:cancel', { defaultValue: '取消' });
+  const CustomIcon = TYPE_CUSTOM_ICONS[item.type] || IllustratedGenericFileIcon;
+  const isFavorite = Boolean(item.metadata?.isFavorite);
+  const snippet = item.metadata?.snippet as string | undefined;
+  const matchSource = item.metadata?.matchSource as string | undefined;
+  // ★ 记忆系统改造：提取记忆元数据
+  const memoryMeta = item.type === 'note' ? extractMemoryMeta(item.metadata?.tags as string[] | undefined) : null;
+  // N-3/N-4: 触屏设备上没有 hover 和双击心智，单击直接打开、更多按钮常显
+  const isTouchPrimary = useMediaQuery('(pointer: coarse)');
+  const { isSmallScreen } = useBreakpoint();
+  // 移动壳（<768）即使用鼠标，列表也走加高行；真实触屏（含横屏）同样加高
+  const useComfortableList = isTouchPrimary || isSmallScreen;
+
+  const handleClick = useCallback((e: React.MouseEvent) => {
+    // 编辑模式下不处理点击事件
+    if (isEditing) return;
+    
+    e.stopPropagation();
+    const rowEl = (e.currentTarget as HTMLElement | null)?.closest('[data-finder-item]') as HTMLElement | null;
+    rowEl?.focus({ preventScroll: true });
+    if (e.metaKey || e.ctrlKey) {
+      onSelect('toggle');
+    } else if (e.shiftKey) {
+      onSelect('range');
+    } else if (isTouchPrimary) {
+      if (multiSelectMode || isTrashView) {
+        // 多选模式或回收站：触屏单击只切换选中，不触发打开
+        onSelect('toggle');
+      } else {
+        // 移动端范式：单击 = 打开（文件夹进入 / 文件打开），选中态同步更新
+        onSelect('single');
+        onOpen();
+      }
+    } else {
+      onSelect('single');
+    }
+  }, [isEditing, isTouchPrimary, multiSelectMode, isTrashView, onSelect, onOpen]);
+
+  const handleDoubleClick = useCallback((e: React.MouseEvent) => {
+    // 编辑模式下不处理双击事件
+    if (isEditing) return;
+    
+    e.stopPropagation();
+    onOpen();
+  }, [isEditing, onOpen]);
+
+  const handleEditConfirm = useCallback((newName: string) => {
+    onEditConfirm?.(newName);
+  }, [onEditConfirm]);
+
+  const handleEditCancel = useCallback(() => {
+    onEditCancel?.();
+  }, [onEditCancel]);
+
+  // 格式化相对时间（locale 跟随界面语言）
+  const relativeTime = useMemo(() => formatDistanceToNow(item.updatedAt, { 
+    addSuffix: true, 
+    locale: i18n.language?.startsWith('zh') ? zhCN : enUS 
+  }), [item.updatedAt, i18n.language]);
+
+  const typeLabel = LABELED_TYPES.has(item.type)
+    ? t(`learningHub:indexStatus.resourceType.${item.type}`)
+    : undefined;
+  const childCountLabel = item.type === 'folder' && item.childCount !== undefined
+    ? t('learningHub:finder.childCount', { count: item.childCount })
+    : undefined;
+  // 仅展示用名称（重命名编辑框仍用库内原名 item.name）：调用方传入的显示名（如记忆系统文件夹本地化）优先；
+  // 旧作文标题里落库的中文预置模式名按界面语言显示
+  const shownName = displayName || (item.type === 'essay' ? localizeEssayTitle(item.name, t) : item.name);
+  const rowTitle = snippet
+    ? `${shownName}\n${matchSource === 'index' ? `${t('learningHub:finder.matchFromIndex')} ` : ''}${snippet}`
+    : shownName;
+
+  if (viewMode === 'list') {
+    const activeDropTarget = isDropTarget && item.type === 'folder';
+    const activeSpringLoading = isSpringLoading && item.type === 'folder' && !activeDropTarget;
+    return (
+      <div
+        data-drop-target={activeDropTarget ? 'true' : undefined}
+        data-spring-loading={activeSpringLoading ? 'true' : undefined}
+        className={cn(
+          // 触屏/移动壳行高 64px（LIST_ITEM_HEIGHT_TOUCH），用 px 而非 rem，避免根字号把 4rem 缩成 56px
+          "group relative flex h-full min-h-10 min-w-0 overflow-hidden items-center gap-2 px-3 py-1.5 cursor-default select-none",
+          "max-md:min-h-[64px] max-md:gap-2.5 max-md:px-3.5 max-md:py-2.5",
+          "[@media(pointer:coarse)]:min-h-[64px] [@media(pointer:coarse)]:gap-2.5 [@media(pointer:coarse)]:px-3.5 [@media(pointer:coarse)]:py-2.5",
+          "transition-[background-color,opacity] duration-100 ease-out",
+          // 触屏按压即时反馈（无 hover 心智，点按瞬间需要可见响应）
+          !isSelected && "hover:bg-[var(--interactive-hover)]/70 [@media(pointer:coarse)]:active:bg-[var(--interactive-hover)]",
+          isSelected && "bg-primary text-primary-foreground",
+          isActive && !isSelected && "bg-[var(--interactive-selected)]",
+          isDragging && "opacity-40",
+          isDragOverlay && "bg-primary text-primary-foreground shadow-lg",
+          activeDropTarget && "outline outline-2 outline-primary outline-offset-[-2px] bg-primary/10",
+          activeSpringLoading && "outline outline-2 outline-primary/60 outline-offset-[-2px] bg-primary/10"
+        )}
+        title={rowTitle}
+        onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
+        onContextMenu={onContextMenu}
+      >
+        
+        {/* 多选勾选框（hover/focus-visible/已选中/多选模式下可见，单击累加切换而不清空已有选中） */}
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={isSelected}
+          data-testid="finder-item-select-checkbox"
+          aria-label={t('learningHub:finder.multiSelect.selectItem', {
+            name: shownName,
+            defaultValue: '选择 {{name}}',
+          })}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect('toggle');
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+          className={cn(
+            'shrink-0 flex h-4 w-4 items-center justify-center rounded border transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            isSelected
+              ? 'opacity-100 border-primary-foreground/80 bg-primary-foreground text-primary'
+              : multiSelectMode
+                ? 'opacity-100 border-border bg-background/80 text-transparent hover:border-primary/70'
+                : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-border bg-background/80 text-transparent hover:border-primary/70',
+          )}
+        >
+          {isSelected && <Check size={11} strokeWidth={3} aria-hidden="true" />}
+        </button>
+
+        {/* 自定义 SVG 图标 */}
+        <div className="shrink-0">
+          <CustomIcon size={useComfortableList ? 28 : 24} />
+        </div>
+        
+        {/* 已关联标记 */}
+        {isHighlighted && (
+          <div className="shrink-0 flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-foreground">
+            <Check size={10} strokeWidth={3} />
+          </div>
+        )}
+
+        {/* 名称 + 收藏 */}
+        <div className="flex-1 min-w-0 flex items-center gap-1.5" title={isEditing ? undefined : rowTitle}>
+          <InlineEditText
+            value={item.name}
+            displayValue={shownName}
+            isEditing={isEditing}
+            onConfirm={handleEditConfirm}
+            onCancel={handleEditCancel}
+            selectNameOnly={item.type !== 'folder'}
+            ariaLabel={item.type === 'folder' ? t('learningHub:finder.toolbar.newFolder') : t('learningHub:contextMenu.rename')}
+            placeholder={item.type === 'folder' ? t('learningHub:finder.toolbar.newFolder') : undefined}
+            textClassName={cn(
+              'min-w-0 flex-1 truncate block text-ui font-normal',
+              'max-md:!text-lg max-md:leading-5 [@media(pointer:coarse)]:!text-lg [@media(pointer:coarse)]:leading-5',
+              isSelected ? 'text-primary-foreground' : 'text-foreground/90'
+            )}
+            // 统一 16px：<16px 的输入框在 iOS 聚焦时会触发页面自动缩放
+            inputClassName="h-6 text-ui max-md:!h-9 max-md:!text-[16px] [@media(pointer:coarse)]:!h-9 [@media(pointer:coarse)]:!text-[16px]"
+          />
+          {isFavorite && (
+            <Star size={useComfortableList ? 14 : 12} className="text-warning shrink-0" />
+          )}
+          {/* ★ 记忆 badge */}
+          {memoryMeta && (
+            <>
+              <span className={cn('px-1 py-0 rounded text-2xs font-medium shrink-0', MEMORY_TYPE_STYLES[memoryMeta.memoryType] || 'bg-muted')}>
+                {t(`learningHub:finder.memoryMeta.type.${memoryMeta.memoryType}`, memoryMeta.memoryType)}
+              </span>
+              {memoryMeta.memoryPurpose !== 'memorized' && MEMORY_PURPOSE_STYLES[memoryMeta.memoryPurpose] && (
+                <span className={cn('px-1 py-0 rounded text-2xs shrink-0', MEMORY_PURPOSE_STYLES[memoryMeta.memoryPurpose] || 'bg-muted')}>
+                  {t(`learningHub:finder.memoryMeta.purpose.${memoryMeta.memoryPurpose}`, memoryMeta.memoryPurpose)}
+                </span>
+              )}
+              {memoryMeta.isImportant && (
+                <Star size={10} className="text-warning shrink-0" />
+              )}
+            </>
+          )}
+        </div>
+        
+        {/* 右侧元数据 - 始终可见 */}
+        {(!compact || isTouchPrimary) && (
+          <div className="flex items-center gap-2.5 shrink-0">
+            {!compact && (
+              <>
+                {/* 子项数量（文件夹）或文件大小（文件类） */}
+                {(childCountLabel || (item.type !== 'folder' && item.size !== undefined)) && (
+                  <span className={cn('text-[11px] tabular-nums min-w-12 whitespace-nowrap text-right max-md:text-caption [@media(pointer:coarse)]:text-caption', isSelected ? 'text-primary-foreground/75' : 'text-muted-foreground/50')}>
+                    {childCountLabel ?? formatSize(item.size)}
+                  </span>
+                )}
+                {/* 类型标签 */}
+                {typeLabel && (
+                  <span className={cn('text-2xs shrink-0 max-md:text-caption [@media(pointer:coarse)]:text-caption', isSelected ? 'text-primary-foreground/75' : 'text-muted-foreground/50')}>
+                    {typeLabel}
+                  </span>
+                )}
+                {/* 修改时间 */}
+                <span className={cn('text-[11px] tabular-nums shrink-0 max-md:text-caption [@media(pointer:coarse)]:text-caption', isSelected ? 'text-primary-foreground/75' : 'text-muted-foreground/55')}>
+                  {relativeTime}
+                </span>
+              </>
+            )}
+            {/* 回收站行内显式操作：恢复 / 彻底删除（含行内二次确认） */}
+            {isTrashView && (
+              <div className="flex items-center gap-1 shrink-0">
+                {confirmingPermanentDelete && onPermanentDelete ? (
+                  <div
+                    role="group"
+                    data-testid="finder-trash-permanent-delete-confirm"
+                    aria-label={t('learningHub:finder.trash.confirmPermanentDelete')}
+                    className={cn(
+                      'flex items-center gap-1 rounded-md border px-1.5 py-0.5',
+                      isSelected
+                        ? 'border-destructive-foreground/40 bg-background/95 text-foreground'
+                        : 'border-destructive/35 bg-destructive/5',
+                    )}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                  >
+                    <DsButton
+                      variant="ghost"
+                      size="sm"
+                      data-testid="finder-trash-permanent-delete-cancel"
+                      className="h-5 px-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-[var(--interactive-hover)]"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmingPermanentDelete(false);
+                      }}
+                    >
+                      {cancelLabel}
+                    </DsButton>
+                    <DsButton
+                      variant="ghost"
+                      size="sm"
+                      data-testid="finder-trash-permanent-delete-confirm-action"
+                      className="h-5 px-2 gap-1 text-xs font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmingPermanentDelete(false);
+                        onPermanentDelete();
+                      }}
+                      aria-label={`${permanentDeleteLabel} ${shownName}`}
+                      title={permanentDeleteLabel}
+                    >
+                      <Trash size={12} aria-hidden="true" />
+                      <span>{permanentDeleteLabel}</span>
+                    </DsButton>
+                  </div>
+                ) : (
+                  <>
+                    {onRestore && (
+                      <DsButton
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          'h-6 px-2 gap-1 text-xs',
+                          isSelected ? 'text-primary-foreground hover:bg-primary-foreground/15' : 'text-primary hover:bg-primary/10',
+                        )}
+                        onClick={(e) => { e.stopPropagation(); onRestore(); }}
+                        aria-label={`${t('learningHub:finder.contextMenu.restore')} ${shownName}`}
+                        title={t('learningHub:finder.contextMenu.restore')}
+                      >
+                        <ArrowCounterClockwise size={13} aria-hidden="true" />
+                        <span>{t('learningHub:finder.contextMenu.restore')}</span>
+                      </DsButton>
+                    )}
+                    {onPermanentDelete && (
+                      <DsButton
+                        variant="ghost"
+                        size="sm"
+                        data-testid="finder-trash-permanent-delete"
+                        className={cn(
+                          'h-6 px-2 gap-1 text-xs font-medium',
+                          isSelected
+                            ? 'bg-destructive/90 text-destructive-foreground hover:bg-destructive'
+                            : 'text-destructive hover:bg-destructive/10',
+                        )}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmingPermanentDelete(true);
+                        }}
+                        aria-label={`${permanentDeleteLabel} ${shownName}`}
+                        title={permanentDeleteLabel}
+                      >
+                        <Trash size={13} aria-hidden="true" />
+                        <span>{permanentDeleteLabel}</span>
+                      </DsButton>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {/* 更多操作按钮 - 桌面悬停显示，触屏常显（N-4） */}
+            <DsButton
+              variant="ghost"
+              size="icon"
+              iconOnly
+              className={cn(
+                'shrink-0 hover:bg-[var(--interactive-hover)] transition-opacity duration-150',
+                isTouchPrimary
+                  ? '!h-11 !w-11 !p-2.5 opacity-100'
+                  : '!h-6 !w-6 !p-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+              )}
+              onClick={(e) => { e.stopPropagation(); onContextMenu(e); }}
+              aria-label={t('common:more')}
+            >
+              <DotsThree size={isTouchPrimary ? 20 : 16} className={isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground/60'} />
+            </DsButton>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Grid View - Finder-style icon layout
+  const activeGridDropTarget = isDropTarget && item.type === 'folder';
+  const activeGridSpringLoading = isSpringLoading && item.type === 'folder' && !activeGridDropTarget;
+  return (
+    <div
+      data-drop-target={activeGridDropTarget ? 'true' : undefined}
+      data-spring-loading={activeGridSpringLoading ? 'true' : undefined}
+      className={cn(
+        "group relative flex flex-col items-center cursor-default select-none",
+        isTrashView
+          ? "p-1.5 box-border w-full max-w-[108px] md:w-[88px] md:max-w-[88px] h-[116px] shrink-0"
+          : "p-2 box-border w-full max-w-[108px] md:w-[88px] md:max-w-[88px] h-[104px] shrink-0",
+        // ui-press-coarse：触屏按压缩放反馈（仅 pointer:coarse 生效，桌面不变）
+        "ui-press-coarse transition-opacity duration-100 ease-out",
+        isDragging && "opacity-40",
+        isDragOverlay && "drop-shadow-lg",
+        activeGridDropTarget && "rounded-lg bg-primary/10 outline outline-2 outline-primary",
+        activeGridSpringLoading && "rounded-lg bg-primary/10 outline outline-2 outline-primary/60"
+      )}
+      onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
+      onContextMenu={onContextMenu}
+      title={isEditing ? undefined : rowTitle}
+    >
+      {/* 多选勾选框（hover/focus-visible/已选中/多选模式下可见，单击累加切换） */}
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={isSelected}
+        data-testid="finder-item-select-checkbox"
+        aria-label={t('learningHub:finder.multiSelect.selectItem', {
+          name: shownName,
+          defaultValue: '选择 {{name}}',
+        })}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect('toggle');
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className={cn(
+          'absolute top-1.5 left-1.5 z-20 flex h-4 w-4 items-center justify-center rounded border transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          isSelected
+            ? 'opacity-100 border-primary bg-primary text-primary-foreground'
+            : multiSelectMode
+              ? 'opacity-100 border-border bg-background/90 text-transparent hover:border-primary/70'
+              : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 border-border bg-background/90 text-transparent hover:border-primary/70',
+        )}
+      >
+        {isSelected && <Check size={11} strokeWidth={3} aria-hidden="true" />}
+      </button>
+      {/* 已关联标记 */}
+      {isHighlighted && (
+        <div className="absolute top-1 right-7 flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-foreground z-10">
+          <Check size={10} strokeWidth={3} />
+        </div>
+      )}
+      {/* 收藏星标 */}
+      {isFavorite && (
+        <Star size={12} className={cn('absolute top-1.5 text-warning fill-current', isTouchPrimary ? 'right-9' : 'right-1.5')} />
+      )}
+      {/* 触屏更多操作入口（N-4）：网格模式无 hover/双指，常显右上角 */}
+      {isTouchPrimary && !isEditing && (
+        <DsButton
+          variant="ghost"
+          size="icon"
+          iconOnly
+          // 视觉缩为 36px 避免盖住卡片内容，热区经伪元素四周各扩 8px 到 52px；即使卡外部分被裁剪，卡内命中仍 ≥44px
+          className="absolute right-0 top-0 z-10 !h-9 !w-9 !p-2 hover:bg-[var(--interactive-hover)] before:absolute before:content-[''] before:-inset-2"
+          onClick={(e) => { e.stopPropagation(); onContextMenu(e); }}
+          aria-label={t('common:more')}
+        >
+          <DotsThree size={18} className="text-muted-foreground/70" />
+        </DsButton>
+      )}
+      
+      {/* 自定义 SVG 图标或程序化封面：固定盒，防止被网格单元横向拉伸 */}
+      <div className={cn(
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-lg',
+        isTrashView ? 'mb-1 h-9 w-9' : 'mb-1.5 h-12 w-12',
+        isActive && !isSelected && 'bg-[var(--interactive-selected)]'
+      )}>
+        {item.metadata?.coverMode === 'procedural' && item.type !== 'folder' ? (
+          <img
+            src={renderProceduralTextCoverDataUrl({
+              title: shownName.replace(/\.(md|markdown|txt)$/i, ''),
+              preview: snippet ?? (typeof item.metadata?.contentPreview === 'string' ? item.metadata.contentPreview : ''),
+            })}
+            alt={shownName}
+            data-testid="finder-item-procedural-cover"
+            className="h-full w-full rounded-md object-cover"
+            draggable={false}
+          />
+        ) : (
+          <CustomIcon
+            size={isTrashView ? 36 : 48}
+            className={isTrashView ? 'h-9 w-9 max-w-full shrink-0' : 'h-12 w-12 max-w-full shrink-0'}
+          />
+        )}
+      </div>
+      
+      {/* 文件名 */}
+      <div className="w-full min-w-0 overflow-hidden text-center">
+        {isEditing ? (
+          <InlineEditText
+            value={item.name}
+            isEditing={isEditing}
+            onConfirm={handleEditConfirm}
+            onCancel={handleEditCancel}
+            selectNameOnly={item.type !== 'folder'}
+            ariaLabel={item.type === 'folder' ? t('learningHub:finder.toolbar.newFolder') : t('learningHub:contextMenu.rename')}
+            placeholder={item.type === 'folder' ? t('learningHub:finder.toolbar.newFolder') : undefined}
+            autoSize
+            className="mx-auto text-center"
+            // 统一 16px：<16px 的输入框在 iOS 聚焦时会触发页面自动缩放（编辑框调高到 44px 触达）
+            inputClassName="!h-[18px] !rounded !border-primary/70 !bg-background !px-1 !py-0 !text-center !text-xs !leading-tight !shadow-none focus:!ring-0 focus-visible:!ring-0 focus-visible:!ring-offset-0 [@media(pointer:coarse)]:!h-11 [@media(pointer:coarse)]:!text-[16px]"
+          />
+        ) : (
+          <span
+            title={rowTitle}
+            className={cn(
+              'mx-auto block w-fit max-w-full overflow-hidden rounded px-1 text-xs leading-[1.35] font-normal break-words [overflow-wrap:anywhere]',
+              isTrashView ? 'line-clamp-1' : 'line-clamp-2',
+              isSelected ? 'bg-primary text-primary-foreground' : 'text-foreground/85'
+            )}
+          >
+            {shownName}
+          </span>
+        )}
+      </div>
+      {isTrashView && !isEditing && (onRestore || onPermanentDelete) && (
+        confirmingPermanentDelete && onPermanentDelete ? (
+          <div
+            role="group"
+            data-testid="finder-trash-permanent-delete-confirm"
+            aria-label={t('learningHub:finder.trash.confirmPermanentDelete')}
+            className="absolute inset-x-0.5 bottom-0.5 z-30 flex flex-col items-center gap-1 rounded-md border border-destructive/40 bg-background/95 p-1 shadow-sm backdrop-blur-sm"
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <DsButton
+              variant="ghost"
+              size="sm"
+              data-testid="finder-trash-permanent-delete-confirm-action"
+              className="h-5 w-full justify-center px-1 gap-0.5 text-[10px] font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmingPermanentDelete(false);
+                onPermanentDelete();
+              }}
+              aria-label={`${permanentDeleteLabel} ${shownName}`}
+              title={permanentDeleteLabel}
+            >
+              <Trash size={10} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{permanentDeleteLabel}</span>
+            </DsButton>
+            <DsButton
+              variant="ghost"
+              size="sm"
+              data-testid="finder-trash-permanent-delete-cancel"
+              className="h-5 w-full justify-center px-1 text-[10px] text-muted-foreground hover:text-foreground hover:bg-[var(--interactive-hover)]"
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmingPermanentDelete(false);
+              }}
+            >
+              {cancelLabel}
+            </DsButton>
+          </div>
+        ) : (
+          <div className="mt-1 flex w-full items-center justify-center gap-0.5">
+            {onRestore && (
+              <DsButton
+                variant="ghost"
+                size="icon"
+                iconOnly
+                className="!h-5 !w-5 !p-0.5 shrink-0 text-primary hover:bg-primary/10"
+                onClick={(e) => { e.stopPropagation(); onRestore(); }}
+                aria-label={`${t('learningHub:finder.contextMenu.restore')} ${shownName}`}
+                title={t('learningHub:finder.contextMenu.restore')}
+              >
+                <ArrowCounterClockwise size={12} />
+              </DsButton>
+            )}
+            {onPermanentDelete && (
+              <DsButton
+                variant="ghost"
+                size="sm"
+                data-testid="finder-trash-permanent-delete"
+                className="h-5 min-w-0 px-1 gap-0.5 text-[10px] font-medium whitespace-nowrap text-destructive hover:bg-destructive/10"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmingPermanentDelete(true);
+                }}
+                aria-label={`${permanentDeleteLabel} ${shownName}`}
+                title={permanentDeleteLabel}
+              >
+                <Trash size={10} className="shrink-0" aria-hidden="true" />
+                <span>{permanentDeleteLabel}</span>
+              </DsButton>
+            )}
+          </div>
+        )
+      )}
+    </div>
+  );
+});
+
+/**
+ * 可拖放的 FinderFileItem 包装组件
+ *
+ * 使用 useDraggable + useDroppable（仅文件夹可 drop），
+ * 不再使用 sortable，避免列表项在拖拽时产生排序位移。
+ * 使用 React.memo 优化虚拟滚动列表重渲染。
+ */
+export const SortableFinderFileItem = React.memo(function SortableFinderFileItem({
+  id,
+  enableDrag = true,
+  isDragActive = true,
+  ...props
+}: SortableFinderFileItemProps) {
+  const isFolder = props.item.type === 'folder';
+
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setDragRef,
+    isDragging,
+  } = useDraggable({
+    id,
+    disabled: !enableDrag,
+    data: {
+      type: props.item.type,
+      itemId: id,
+    },
+  });
+
+  const {
+    setNodeRef: setDropRef,
+    isOver,
+  } = useDroppable({
+    id,
+    disabled: !isFolder || isDragging,
+    data: {
+      type: 'folder',
+      accepts: 'finder-item',
+      itemId: id,
+    },
+  });
+
+  // 合并 drag/drop ref（文件夹同时是拖源与放置目标）
+  const setNodeRef = useCallback(
+    (node: HTMLElement | null) => {
+      setDragRef(node);
+      setDropRef(node);
+    },
+    [setDragRef, setDropRef]
+  );
+
+  // 仅在拖拽活跃时允许展示 drop-target / spring-load 高亮，彻底防止拖拽异常取消后残留边框
+  const isDropTarget = isDragActive && Boolean(props.isDropTarget || isOver) && isFolder && !isDragging;
+  const isSpringLoading = isDragActive && Boolean(props.isSpringLoading) && isFolder && !isDragging;
+  // ★ 剥离 @dnd-kit 在 disabled={!enableDrag} 时注入的 aria-disabled="true" 与 role="button"：
+  // 否则内联新建/重命名输入框以及回收站条目会被无障碍树与 Playwright 判定为 disabled！
+  const {
+    role: _dragRole,
+    tabIndex: _dragTabIndex,
+    'aria-disabled': _dragAriaDisabled,
+    ...dragAttributes
+  } = attributes;
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...dragAttributes}
+      {...(enableDrag ? listeners : undefined)}
+      data-finder-item
+      data-item-id={id}
+      data-agent-entity={`files:${id}`}
+      role="option"
+      tabIndex={0}
+      aria-selected={props.isSelected}
+      aria-label={props.displayName || props.item.name || undefined}
+      className={props.viewMode === 'grid' ? 'flex w-full max-w-[108px] justify-center md:block md:w-[88px] md:max-w-[88px] min-w-0 outline-none' : 'h-full min-w-0 outline-none'}
+    >
+      <FinderFileItem
+        {...props}
+        isDragging={isDragActive && isDragging}
+        isDropTarget={isDropTarget}
+        isSpringLoading={isSpringLoading}
+      />
+    </div>
+  );
+});
+
+function formatSize(bytes?: number): string {
+    if (bytes === undefined) return '--';
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}

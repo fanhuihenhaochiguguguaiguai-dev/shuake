@@ -1,0 +1,151 @@
+/* Minimal Template Editor — 仅保留壳层布局与 CodeMirror 细节，其余走 Tailwind 设计令牌 */
+
+.minimal-template-editor {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+.minimal-template-editor.code-mode {
+  overflow: hidden;
+}
+
+.editor-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.editor-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-content.editor-content-code {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.template-code-split-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* CodeMirror 编辑器外观 — 统一跟随全局 --font-mono 与主题令牌 */
+.template-codemirror-editor {
+  height: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-ui);
+}
+
+/* stylelint-disable selector-class-pattern -- CodeMirror 6 third-party camelCase classes */
+.template-codemirror-editor .cm-editor {
+  height: 100%;
+  background: transparent;
+}
+
+.template-codemirror-editor .cm-scroller {
+  overflow: auto;
+  font-family: inherit;
+}
+
+.template-codemirror-editor .cm-content {
+  padding: 12px 0;
+}
+
+.template-codemirror-editor .cm-line {
+  padding: 0 16px;
+}
+
+.template-codemirror-editor .cm-gutters {
+  background: transparent;
+  border-right: 1px solid hsl(var(--border) / 35%);
+  padding-right: 8px;
+}
+
+.template-codemirror-editor .cm-gutter-lint {
+  width: 0;
+}
+
+.template-codemirror-editor .cm-activeLineGutter {
+  background: hsl(var(--primary) / 8%);
+}
+
+.template-codemirror-editor .cm-activeLine {
+  background: hsl(var(--primary) / 4%);
+}
+
+.template-codemirror-editor .cm-selectionBackground {
+  background: hsl(var(--primary) / 22%);
+}
+
+.template-codemirror-editor .cm-focused .cm-selectionBackground {
+  background: hsl(var(--primary) / 28%);
+}
+
+.template-codemirror-editor .cm-cursor {
+  border-left-color: hsl(var(--primary));
+  border-left-width: 2px;
+}
+
+.template-codemirror-editor .cm-lineNumbers .cm-gutterElement {
+  padding: 0 12px 0 8px;
+  min-width: 40px;
+  color: hsl(var(--muted-foreground) / 50%);
+  font-size: var(--font-size-xs);
+}
+
+.template-codemirror-editor .cm-foldGutter .cm-gutterElement {
+  padding: 0 4px;
+  cursor: pointer;
+  color: hsl(var(--muted-foreground) / 45%);
+  transition: color 150ms ease;
+}
+
+.template-codemirror-editor .cm-foldGutter .cm-gutterElement:hover {
+  color: hsl(var(--foreground));
+}
+
+@media (width >= 768px) {
+  .template-codemirror-editor .cm-scroller {
+    scrollbar-width: none;
+  }
+
+  .template-codemirror-editor .cm-scroller::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.template-codemirror-editor .cm-searchMatch {
+  background: hsl(var(--warning) / 28%);
+  border-radius: 2px;
+}
+
+.template-codemirror-editor .cm-searchMatch-selected {
+  background: hsl(var(--warning) / 45%);
+}
+
+@media (width <= 767.98px) {
+  .template-codemirror-editor .cm-scroller {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .template-codemirror-editor .cm-foldGutter .cm-gutterElement {
+    transition: none;
+  }
+}
+/* stylelint-enable selector-class-pattern */

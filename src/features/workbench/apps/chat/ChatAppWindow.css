@@ -1,0 +1,49 @@
+/* Extend both surfaces behind the transparent drag area. */
+.wb-chat-app-host .wb-sys-aside {
+  background: var(--shell-navigation-surface);
+}
+
+.wb-chat-app-host :is(.wb-sys-aside, .wb-sys-content) {
+  padding-top: var(--wb-chat-top-inset, 0px);
+}
+
+.wb-chat-app-host .wb-sys-drawer-handle {
+  margin-top: var(--wb-chat-top-inset, 0px);
+}
+
+.wb-chat-app-host .wb-sys-drawer {
+  top: var(--wb-chat-top-inset, 0px);
+}
+
+.wb-chat-app-host .chat-v2 {
+  position: absolute;
+  inset: 0;
+}
+
+.wb-chat-titlebar-controls {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  pointer-events: none;
+}
+
+.wb-chat-titlebar-sidebar-toggle {
+  width: 28px;
+  height: 28px;
+  pointer-events: auto;
+  color: var(--wb-titlebar-fg, hsl(var(--foreground)));
+}
+
+/* 触屏：标题栏固定 38px 放不下 44px 视觉，保持 28px 视觉不变，
+   用 ::after 四周外扩 8px 把命中区扩到 44×44 */
+@media (pointer: coarse) {
+  .wb-chat-titlebar-sidebar-toggle {
+    position: relative;
+  }
+
+  .wb-chat-titlebar-sidebar-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}

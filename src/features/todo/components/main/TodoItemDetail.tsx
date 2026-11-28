@@ -1,0 +1,1510 @@
+/**
+ * TodoItemDetail — 右侧详情面板（桌面 360px 抽屉 / 移动端全屏子屏共用）
+ *
+ * - 本地编辑态通过 useEffect 跟随 item 字段（行内改期/改名等外部更新不再陈旧）
+ * - 属性行统一 12px 圆角 + --interactive-hover 悬停；分区之间以 --border-default 分隔线呼吸
+ * - 日期：内联月历（MiniCalendar，InlineReveal 展开）+ 快捷 chip（今天/明天/周末/下周一）；
+ *   提醒：准点/提前 15 分/提前 1 小时预设 + datetime-local 自定义兜底
+ * - 标题/备注无边框行内编辑，自动增高；标题 Enter 提交、Shift+Enter 换行；
+ *   两者 Esc 还原本字段并失焦（不冒泡关面板）
+ * - 键盘：面板级 Esc 收起（先收内联日历）、⌘/Ctrl+Enter 立即保存
+ * - 字段保存成功后顶栏对勾闪现（SaveTick）；删除走内联二次确认（无 Dialog）
+ * - 顶栏勾选复用列表的 todo-check-pop 弹性动效（todo-motion.css 归 F2，只引用类名）
+ * - 重复任务必须有锚定日期：清空到期日自动回填今天并给出内联提示
+ * - 卸载（关面板/切任务）时无条件冲刷防抖保存，快速切换不丢编辑、不串写（面板按 item.id 挂 key）
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ArrowRight,
+  Bell,
+  Brain,
+  Calendar,
+  CaretDown,
+  Check,
+  CheckCircle,
+  Play,
+  Repeat,
+  Tag,
+  X,
+} from '@phosphor-icons/react';
+import { cn } from '@/lib/utils';
+import { DsButton } from '@/components/ui/DsButton';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { Input } from '@/components/ui/shad/Input';
+import { Textarea } from '@/components/ui/shad/Textarea';
+import { CustomScrollArea } from '@/components/custom-scroll-area';
+import { usePomodoroStore } from '@/features/pomodoro';
+import { listPomodorosByTodo, type PomodoroRecord } from '@/features/pomodoro/api';
+import { listAllTags } from '../../api';
+import { useTodoStore } from '../../stores/useTodoStore';
+import type {
+  TodoItem,
+  TodoPriority,
+  TodoRepeatFreq,
+  UpdateTodoItemInput,
+} from '../../types';
+import {
+  PRIORITY_CONFIG,
+  REPEAT_OPTIONS,
+  localToday,
+  nextRepeatOccurrence,
+  parseRepeatRule,
+  parseTags,
+  repeatRuleLabel,
+  serializeRepeatRule,
+} from '../../types';
+import '../../styles/todo-motion.css';
+import { formatDueDateLabel } from './dueDateLabel';
+import { InlineReveal } from './detail/InlineReveal';
+import { QuickChip } from './detail/QuickChip';
+import {
+  REMINDER_QUICK_OFFSETS,
+  getQuickDateOptions,
+  normalizeReminderValue,
+  reminderFromDue,
+} from './detail/quickOptions';
+import { MiniCalendar } from './detail/MiniCalendar';
+import { PomodoroDots } from './detail/PomodoroDots';
+import { SaveTick } from './detail/SaveTick';
+import { InlineConfirmDelete } from './detail/InlineConfirmDelete';
+import { TagsEditor } from './detail/TagsEditor';
+import { SubtaskSection } from './detail/SubtaskSection';
+import { FocusHistorySection } from './detail/FocusHistorySection';
+import { LinkedResourcesSection } from './detail/LinkedResourcesSection';
+import { registerBackHandler, BACK_PRIORITY } from '@/app/navigation/androidBackCoordinator';
+import { addTypedEventListener } from '@/events';
+import { isComposingKeyEvent } from '@/utils/isComposingKeyEvent';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+
+interface DetailDraft {
+  title: string;
+  description: string;
+  priority: TodoPriority;
+  dueDate: string;
+  dueTime: string;
+  reminder: string;
+  estimatedPomodoros: number;
+}
+
+function isDetailDraftDirty(draft: DetailDraft, committed: DetailDraft): boolean {
+  return (
+    draft.title !== committed.title ||
+    draft.description !== committed.description ||
+    draft.priority !== committed.priority ||
+    draft.dueDate !== committed.dueDate ||
+    draft.dueTime !== committed.dueTime ||
+    draft.reminder !== committed.reminder ||
+    draft.estimatedPomodoros !== committed.estimatedPomodoros
+  );
+}
+
+/** 属性行统一视觉：12px 圆角、悬停 --interactive-hover（对齐设计规范） */
+const PROPERTY_ROW_CLASS =
+  'flex items-center gap-3 rounded-[var(--radius-shell-control)] px-2 -mx-2 py-1.5 transition-colors duration-150 hover:bg-[color:var(--interactive-hover)]';
+
+/** 分区分隔（统一 border-border/35 分隔线 + 呼吸间距） */
+const SECTION_CLASS = 'border-t border-border/35 pt-4';
+
+/** chip 行缩进（与属性行的标签列对齐） */
+const CHIP_INDENT_CLASS = 'flex items-start gap-3 px-2 -mx-2';
+
+/** 勾选弹性动效时长（todo-check-pop 为 260ms，留缓冲后复位状态） */
+const CHECK_POP_MS = 300;
+
+/** 内联提示自动收起时长 */
+const HINT_DISMISS_MS = 4000;
+
+/**
+ * TodoMainPanel 在 document 上监听的列表快捷键（j/k 导航、Space/x 勾选、
+ * Delete 删除、n/「/」聚焦输入等）。面板内的按键统一阻断冒泡——
+ * 否则焦点落在子任务行这类非 input/button 元素上时，Space/Delete 会
+ * 误操作列表区的键盘焦点行。
+ */
+const LIST_HOTKEY_KEYS = new Set([
+  'j',
+  'k',
+  'x',
+  ' ',
+  'Enter',
+  'ArrowDown',
+  'ArrowUp',
+  'Delete',
+  'Backspace',
+  'n',
+  'N',
+  '/',
+]);
+
+export const TodoItemDetail: React.FC<{
+  item: TodoItem;
+  onClose: () => void;
+  className?: string;
+  /** 移动端子屏承载时隐藏右上角关闭按钮（返回统一走顶栏返回箭头/系统返回键） */
+  hideCloseButton?: boolean;
+  /** 可选：向宿主暴露带未保存修改守卫的关闭入口（供文档级 Esc / 移动覆盖层返回复用） */
+  requestCloseRef?: React.MutableRefObject<((onConfirmClose: () => void) => boolean) | null>;
+}> = ({ item, onClose, className, hideCloseButton, requestCloseRef }) => {
+  const { t, i18n } = useTranslation(['todo', 'common']);
+  const items = useTodoStore((s) => s.items);
+  const updateItem = useTodoStore((s) => s.updateItem);
+  const toggleItem = useTodoStore((s) => s.toggleItem);
+  const deleteItem = useTodoStore((s) => s.deleteItem);
+  const ensureSubtasksLoaded = useTodoStore((s) => s.ensureSubtasksLoaded);
+
+  const [title, setTitle] = useState(item.title);
+  const [description, setDescription] = useState(item.description || '');
+  const [priority, setPriority] = useState<TodoPriority>(item.priority as TodoPriority);
+  const [dueDate, setDueDate] = useState(item.dueDate || '');
+  const [dueTime, setDueTime] = useState(item.dueTime || '');
+  const [reminder, setReminder] = useState(normalizeReminderValue(item.reminder));
+  const [estimatedPomodoros, setEstimatedPomodoros] = useState(item.estimatedPomodoros || 0);
+  const [intervalDraft, setIntervalDraft] = useState('');
+  const [pomodoroHistory, setPomodoroHistory] = useState<PomodoroRecord[]>([]);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  // 同步草稿快照与已提交基准：onChange 同步写入 draftRef，保证未触发重渲染或未触发 blur
+  // 即发生任务切换 / 面板卸载 / 页面刷新时，handleSave 也能立即读取最新文本并落库，且不会重复提交。
+  const draftRef = useRef<DetailDraft>({
+    title: item.title,
+    description: item.description || '',
+    priority: item.priority as TodoPriority,
+    dueDate: item.dueDate || '',
+    dueTime: item.dueTime || '',
+    reminder: normalizeReminderValue(item.reminder),
+    estimatedPomodoros: item.estimatedPomodoros || 0,
+  });
+  const committedRef = useRef<DetailDraft>({ ...draftRef.current });
+  const [committedSnapshot, setCommittedSnapshot] = useState<DetailDraft>(() => ({
+    ...draftRef.current,
+  }));
+  const syncCommitted = useCallback((patch: Partial<DetailDraft>) => {
+    committedRef.current = { ...committedRef.current, ...patch };
+    setCommittedSnapshot((prev) => ({ ...prev, ...patch }));
+  }, []);
+  const confirmingUnsavedRef = useRef(false);
+  const lastFocusedFieldRef = useRef<HTMLElement | null>(null);
+  const continueEditingBtnRef = useRef<HTMLButtonElement | null>(null);
+  const deletingRef = useRef(false);
+
+  // 面板根节点（Android 返回键的保活可见性守卫用）
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!calendarOpen) return;
+    return registerBackHandler(() => {
+      // 保活守卫：todo 视图在被隐藏的 ViewLayerRenderer 保活层里仍保持挂载
+      // （visibility:hidden），日历展开态也随之滞留——此时不消费返回键，
+      // 交还给当前活跃视图（对照 MobileDetailOverlay 的同款守卫）
+      const el = panelRef.current;
+      if (!el || !el.isConnected || el.getClientRects().length === 0) return false;
+      if (window.getComputedStyle(el).visibility === 'hidden') return false;
+      setCalendarOpen(false);
+      return true;
+    }, BACK_PRIORITY.overlay);
+  }, [calendarOpen]);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const dueTimeRef = useRef<HTMLInputElement>(null);
+  const reminderRef = useRef<HTMLInputElement>(null);
+  const inFlightFieldCountsRef = useRef<Partial<Record<keyof DetailDraft, number>>>({});
+  const [fieldSyncVersion, setFieldSyncVersion] = useState(0);
+
+  const trackFieldWrite = useCallback(
+    (fields: Array<keyof DetailDraft>, promise: Promise<void>): Promise<void> => {
+      for (const field of fields) {
+        inFlightFieldCountsRef.current[field] = (inFlightFieldCountsRef.current[field] ?? 0) + 1;
+      }
+      return promise.finally(() => {
+        let settledAny = false;
+        for (const field of fields) {
+          const nextCount = Math.max(0, (inFlightFieldCountsRef.current[field] ?? 1) - 1);
+          if (nextCount === 0) {
+            delete inFlightFieldCountsRef.current[field];
+            settledAny = true;
+          } else {
+            inFlightFieldCountsRef.current[field] = nextCount;
+          }
+        }
+        if (settledAny) {
+          setFieldSyncVersion((v) => v + 1);
+        }
+      });
+    },
+    [],
+  );
+
+  // 外部更新（行内改期/改名、拖拽换象限等）跟随 prop 刷新本地编辑态。
+  // 面板按 item.id 挂 key，重挂载覆盖新任务；这里处理同一任务字段被外部改写的情况。
+  // 若本地存在尚未提交的草稿差异（draft !== committed）、当前字段正聚焦，或该字段仍有在途写请求，
+  // 不以旧快照覆盖用户输入；写请求收敛后经 fieldSyncVersion 再按权威 prop 校准（含失败回滚）。
+  useEffect(() => {
+    const prevCommitted = committedRef.current.title;
+    syncCommitted({ title: item.title });
+    if (document.activeElement === titleRef.current) return;
+    if (draftRef.current.title !== prevCommitted && draftRef.current.title !== item.title) return;
+    draftRef.current.title = item.title;
+    setTitle(item.title);
+  }, [item.title, syncCommitted]);
+  useEffect(() => {
+    const nextDesc = item.description || '';
+    const prevCommitted = committedRef.current.description;
+    syncCommitted({ description: nextDesc });
+    if (document.activeElement === descriptionRef.current) return;
+    if (draftRef.current.description !== prevCommitted && draftRef.current.description !== nextDesc) return;
+    draftRef.current.description = nextDesc;
+    setDescription(nextDesc);
+  }, [item.description, syncCommitted]);
+  useEffect(() => {
+    const nextPriority = item.priority as TodoPriority;
+    if ((inFlightFieldCountsRef.current.priority ?? 0) > 0 && nextPriority !== draftRef.current.priority) {
+      return;
+    }
+    const prevCommitted = committedRef.current.priority;
+    syncCommitted({ priority: nextPriority });
+    if (draftRef.current.priority !== prevCommitted && draftRef.current.priority !== nextPriority) return;
+    draftRef.current.priority = nextPriority;
+    setPriority(nextPriority);
+  }, [item.priority, fieldSyncVersion, syncCommitted]);
+  useEffect(() => {
+    const nextDueDate = item.dueDate || '';
+    if ((inFlightFieldCountsRef.current.dueDate ?? 0) > 0 && nextDueDate !== draftRef.current.dueDate) {
+      return;
+    }
+    const prevCommitted = committedRef.current.dueDate;
+    syncCommitted({ dueDate: nextDueDate });
+    if (draftRef.current.dueDate !== prevCommitted && draftRef.current.dueDate !== nextDueDate) return;
+    draftRef.current.dueDate = nextDueDate;
+    setDueDate(nextDueDate);
+  }, [item.dueDate, fieldSyncVersion, syncCommitted]);
+  useEffect(() => {
+    const nextDueTime = item.dueTime || '';
+    if ((inFlightFieldCountsRef.current.dueTime ?? 0) > 0 && nextDueTime !== draftRef.current.dueTime) {
+      return;
+    }
+    const prevCommitted = committedRef.current.dueTime;
+    syncCommitted({ dueTime: nextDueTime });
+    if (document.activeElement === dueTimeRef.current && draftRef.current.dueTime !== nextDueTime) return;
+    if (draftRef.current.dueTime !== prevCommitted && draftRef.current.dueTime !== nextDueTime) return;
+    draftRef.current.dueTime = nextDueTime;
+    setDueTime(nextDueTime);
+  }, [item.dueTime, fieldSyncVersion, syncCommitted]);
+  // 提醒归一到分钟精度（旧数据可能带秒，datetime-local 会显示为空）
+  useEffect(() => {
+    const nextReminder = normalizeReminderValue(item.reminder);
+    if ((inFlightFieldCountsRef.current.reminder ?? 0) > 0 && nextReminder !== draftRef.current.reminder) {
+      return;
+    }
+    const prevCommitted = committedRef.current.reminder;
+    syncCommitted({ reminder: nextReminder });
+    if (document.activeElement === reminderRef.current && draftRef.current.reminder !== nextReminder) return;
+    if (draftRef.current.reminder !== prevCommitted && draftRef.current.reminder !== nextReminder) return;
+    draftRef.current.reminder = nextReminder;
+    setReminder(nextReminder);
+  }, [item.reminder, fieldSyncVersion, syncCommitted]);
+  useEffect(() => {
+    const nextEst = item.estimatedPomodoros || 0;
+    if (
+      (inFlightFieldCountsRef.current.estimatedPomodoros ?? 0) > 0 &&
+      nextEst !== draftRef.current.estimatedPomodoros
+    ) {
+      return;
+    }
+    const prevCommitted = committedRef.current.estimatedPomodoros;
+    syncCommitted({ estimatedPomodoros: nextEst });
+    if (
+      draftRef.current.estimatedPomodoros !== prevCommitted &&
+      draftRef.current.estimatedPomodoros !== nextEst
+    ) {
+      return;
+    }
+    draftRef.current.estimatedPomodoros = nextEst;
+    setEstimatedPomodoros(nextEst);
+  }, [item.estimatedPomodoros, fieldSyncVersion, syncCommitted]);
+
+  // 标题/备注多行自动增高（overflow-hidden 的固定 rows 会截断长内容；scrollHeight===0 时保留 CSS min-h）
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      el.style.height = `${el.scrollHeight}px`;
+    }
+  }, [title]);
+  useEffect(() => {
+    const el = descriptionRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) {
+      el.style.height = `${el.scrollHeight}px`;
+    }
+  }, [description]);
+
+  // 任务的专注历史（completedPomodoros 变化时刷新——新完成番茄后同步）
+  useEffect(() => {
+    let cancelled = false;
+    listPomodorosByTodo(item.id)
+      .then((records) => {
+        if (!cancelled) {
+          setPomodoroHistory(records.filter((r) => r.type === 'work'));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPomodoroHistory([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.id, item.completedPomodoros]);
+
+  // ===== 保存反馈：字段保存成功后顶栏对勾闪现 =====
+  const [savePulse, setSavePulse] = useState(0);
+  const markSaved = useCallback(() => setSavePulse((n) => n + 1), []);
+
+  // 标签直接从 item 派生（updateItem 后 store 刷新，prop 同步更新）
+  const tags = useMemo(() => parseTags(item.tagsJson), [item.tagsJson]);
+
+  // 标签自动补全词表：全库词表（listAllTags，按使用数降序；后端借道 stats 聚合，
+  // 上限 100 个标签）优先，已加载条目的本地汇总作即时补充/兜底——
+  // 覆盖刚创建还没进词表的、超出 100 上限的，以及词表拉取失败的场景。
+  const [allTags, setAllTags] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    listAllTags()
+      .then((tags) => {
+        if (!cancelled) setAllTags(tags);
+      })
+      .catch(() => {
+        // 拉取失败静默降级为本地汇总（allTags 保持空）
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const tagSuggestions = useMemo(() => {
+    const freq = new Map<string, number>();
+    for (const it of items) {
+      for (const tag of parseTags(it.tagsJson)) {
+        freq.set(tag, (freq.get(tag) ?? 0) + 1);
+      }
+    }
+    const local = [...freq.entries()].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
+    if (allTags.length === 0) return local;
+    const seen = new Set(allTags.map((tag) => tag.toLowerCase()));
+    return [...allTags, ...local.filter((tag) => !seen.has(tag.toLowerCase()))];
+  }, [items, allTags]);
+
+  const handleTagsChange = useCallback(
+    (next: string[]) => {
+      void updateItem({ id: item.id, tags: next }).then(markSaved);
+    },
+    [item.id, updateItem, markSaved],
+  );
+
+  // 子任务（顶层任务才显示子任务区；不支持多级嵌套）
+  const subtasks = useMemo(
+    () => items.filter((i) => i.parentId === item.id),
+    [items, item.id],
+  );
+  const isSubtask = Boolean(item.parentId);
+  const isCompleted = item.status === 'completed';
+
+  // 从矩阵 / 已完成 / 搜索等视图打开父任务详情时，兜底拉取其直接子任务，
+  // 保证详情面板始终能渲染每条子任务的独立勾选框与完成状态。
+  useEffect(() => {
+    if (isSubtask || typeof ensureSubtasksLoaded !== 'function') return;
+    void ensureSubtasksLoaded(item.id, item.todoListId);
+  }, [isSubtask, item.id, item.todoListId, ensureSubtasksLoaded]);
+
+  // ===== 顶栏勾选：与列表一致的弹性勾选动效 =====
+  const [checkPop, setCheckPop] = useState(false);
+  const checkPopTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (checkPopTimerRef.current !== null) window.clearTimeout(checkPopTimerRef.current);
+    };
+  }, []);
+  const handleToggleSelf = useCallback(() => {
+    if (!isCompleted) {
+      if (checkPopTimerRef.current !== null) window.clearTimeout(checkPopTimerRef.current);
+      setCheckPop(true);
+      checkPopTimerRef.current = window.setTimeout(() => {
+        checkPopTimerRef.current = null;
+        setCheckPop(false);
+      }, CHECK_POP_MS);
+    }
+    void toggleItem(item.id);
+  }, [isCompleted, item.id, toggleItem]);
+
+  const handleStartFocus = useCallback(() => {
+    usePomodoroStore.getState().start(item.id, item.title);
+  }, [item.id, item.title]);
+
+  // 重复规则直接从 item 派生（updateItem 后 store 刷新，prop 同步更新）
+  const repeatRule = useMemo(() => parseRepeatRule(item.repeatJson), [item.repeatJson]);
+
+  // 间隔草稿跟随规则（失焦/回车才落库，避免逐键触发后端更新）
+  useEffect(() => {
+    setIntervalDraft(repeatRule ? String(repeatRule.interval) : '');
+  }, [repeatRule]);
+
+  // 下次出现预览（基于当前到期日推进一步，逾期则跳到 >= 今天）
+  const nextOccurrence = useMemo(() => {
+    if (!repeatRule || !item.dueDate) return null;
+    return nextRepeatOccurrence(repeatRule, item.dueDate);
+  }, [repeatRule, item.dueDate]);
+
+  // ===== 重复锚定日期提示（重复任务清空到期日 → 回填今天 + 内联提示） =====
+  const [repeatAnchorHint, setRepeatAnchorHint] = useState(false);
+  const anchorHintTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (anchorHintTimerRef.current !== null) window.clearTimeout(anchorHintTimerRef.current);
+    };
+  }, []);
+  const triggerRepeatAnchorHint = useCallback(() => {
+    if (anchorHintTimerRef.current !== null) window.clearTimeout(anchorHintTimerRef.current);
+    setRepeatAnchorHint(true);
+    anchorHintTimerRef.current = window.setTimeout(() => {
+      anchorHintTimerRef.current = null;
+      setRepeatAnchorHint(false);
+    }, HINT_DISMISS_MS);
+  }, []);
+
+  const handleRepeatChange = useCallback(
+    (freq: TodoRepeatFreq | 'none') => {
+      const changes: UpdateTodoItemInput = { id: item.id };
+      if (freq === 'none') {
+        changes.repeatJson = '';
+      } else {
+        // 同频率保留 quickAdd 解析出的自定义间隔与多选星期
+        const sameFreq = repeatRule && repeatRule.freq === freq;
+        const interval = sameFreq ? repeatRule.interval : 1;
+        const byWeekday = sameFreq && freq === 'weekly' ? repeatRule.byWeekday : undefined;
+        changes.repeatJson = serializeRepeatRule({ freq, interval, byWeekday });
+        // 重复任务必须有到期日（后端生成下一次依赖 dueDate）
+        if (!dueDate) {
+          const today = localToday();
+          changes.dueDate = today;
+          draftRef.current.dueDate = today;
+          syncCommitted({ dueDate: today });
+          setDueDate(today);
+        }
+      }
+      if (changes.dueDate !== undefined) {
+        void trackFieldWrite(['dueDate'], updateItem(changes)).then(markSaved);
+      } else {
+        void updateItem(changes).then(markSaved);
+      }
+    },
+    [item.id, repeatRule, dueDate, updateItem, markSaved, syncCommitted, trackFieldWrite],
+  );
+
+  /** 自定义间隔（如「每 2 周」）；weekdays 语义固定不支持间隔 */
+  const handleIntervalCommit = useCallback(() => {
+    if (!repeatRule || repeatRule.freq === 'weekdays') return;
+    const interval = Math.min(999, Math.max(1, Math.round(Number(intervalDraft)) || 1));
+    setIntervalDraft(String(interval));
+    if (interval === repeatRule.interval) return;
+    void updateItem({
+      id: item.id,
+      repeatJson: serializeRepeatRule({ ...repeatRule, interval }),
+    }).then(markSaved);
+  }, [item.id, repeatRule, intervalDraft, updateItem, markSaved]);
+
+  /** weekly 多选星期切换（全部取消则回到普通每周） */
+  const handleToggleWeekday = useCallback(
+    (day: number) => {
+      if (!repeatRule || repeatRule.freq !== 'weekly') return;
+      const current = repeatRule.byWeekday ?? [];
+      const next = current.includes(day)
+        ? current.filter((d) => d !== day)
+        : [...current, day].sort((a, b) => a - b);
+      void updateItem({
+        id: item.id,
+        repeatJson: serializeRepeatRule({
+          ...repeatRule,
+          byWeekday: next.length > 0 ? next : undefined,
+        }),
+      }).then(markSaved);
+    },
+    [item.id, repeatRule, updateItem, markSaved],
+  );
+
+  // ===== 日期/提醒快捷 chip =====
+  // 以本地日期为 key：面板跨午夜常驻时预设自动滚动到新的一天
+  const todayKey = localToday();
+  const quickDates = useMemo(() => getQuickDateOptions(), [todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const applyDueDate = useCallback(
+    (date: string) => {
+      draftRef.current.dueDate = date;
+      syncCommitted({ dueDate: date });
+      setDueDate(date);
+      void trackFieldWrite(['dueDate'], updateItem({ id: item.id, dueDate: date })).then(markSaved);
+    },
+    [item.id, updateItem, markSaved, syncCommitted, trackFieldWrite],
+  );
+
+  /** 编辑时间时始终保留原有截止日期（含逾期日期），仅在尚未设置日期且填入非空时间时默认今天 */
+  const applyDueTime = useCallback(
+    (nextTime: string) => {
+      const existingDueDate =
+        draftRef.current.dueDate || committedRef.current.dueDate || item.dueDate || '';
+      const resolvedDueDate =
+        existingDueDate || (nextTime.trim() ? localToday() : '');
+      draftRef.current.dueTime = nextTime;
+      setDueTime(nextTime);
+      const trackedFields: Array<keyof DetailDraft> = ['dueTime'];
+      if (resolvedDueDate) {
+        draftRef.current.dueDate = resolvedDueDate;
+        setDueDate(resolvedDueDate);
+        syncCommitted({ dueTime: nextTime, dueDate: resolvedDueDate });
+        trackedFields.push('dueDate');
+      } else {
+        syncCommitted({ dueTime: nextTime });
+      }
+      const payload: UpdateTodoItemInput = {
+        id: item.id,
+        dueTime: nextTime,
+        ...(resolvedDueDate ? { dueDate: resolvedDueDate } : {}),
+      };
+      void trackFieldWrite(trackedFields, updateItem(payload)).then(markSaved);
+    },
+    [item.id, item.dueDate, updateItem, markSaved, syncCommitted, trackFieldWrite],
+  );
+
+  const clearDueDate = useCallback(() => {
+    draftRef.current.dueDate = '';
+    draftRef.current.dueTime = '';
+    syncCommitted({ dueDate: '', dueTime: '' });
+    setDueDate('');
+    setDueTime('');
+    void trackFieldWrite(
+      ['dueDate', 'dueTime'],
+      updateItem({ id: item.id, dueDate: '', dueTime: '' }),
+    ).then(markSaved);
+  }, [item.id, updateItem, markSaved, syncCommitted, trackFieldWrite]);
+
+  const applyReminder = useCallback(
+    (value: string) => {
+      draftRef.current.reminder = value;
+      syncCommitted({ reminder: value });
+      setReminder(value);
+      void trackFieldWrite(['reminder'], updateItem({ id: item.id, reminder: value })).then(markSaved);
+    },
+    [item.id, updateItem, markSaved, syncCommitted, trackFieldWrite],
+  );
+
+  /** 汇总本地草稿（draftRef）与已提交基准（committedRef）的差异并立即发起持久化 */
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    const draft = draftRef.current;
+    const base = committedRef.current;
+    const changes: UpdateTodoItemInput = { id: item.id };
+    let hasChanges = false;
+    if (draft.title !== base.title) {
+      changes.title = draft.title;
+      hasChanges = true;
+    }
+    if (draft.description !== base.description) {
+      changes.description = draft.description;
+      hasChanges = true;
+    }
+    if (draft.priority !== base.priority) {
+      changes.priority = draft.priority;
+      hasChanges = true;
+    }
+    if (draft.dueDate !== base.dueDate) {
+      if (!draft.dueDate && repeatRule) {
+        // 重复任务必须有锚定日期：清空时自动回填今天并给出内联提示
+        const today = localToday();
+        draft.dueDate = today;
+        setDueDate(today);
+        triggerRepeatAnchorHint();
+        if (today !== base.dueDate) {
+          changes.dueDate = today;
+          hasChanges = true;
+        }
+      } else {
+        changes.dueDate = draft.dueDate;
+        hasChanges = true;
+      }
+    }
+    if (draft.dueTime !== base.dueTime) {
+      changes.dueTime = draft.dueTime;
+      if (changes.dueDate === undefined) {
+        const preservedDueDate = draft.dueDate || base.dueDate || item.dueDate || '';
+        const resolvedDueDate =
+          preservedDueDate || (draft.dueTime.trim() ? localToday() : '');
+        if (resolvedDueDate) {
+          draft.dueDate = resolvedDueDate;
+          setDueDate(resolvedDueDate);
+          changes.dueDate = resolvedDueDate;
+        }
+      }
+      hasChanges = true;
+    }
+    if (draft.reminder !== base.reminder) {
+      changes.reminder = draft.reminder;
+      hasChanges = true;
+    }
+    if (draft.estimatedPomodoros !== base.estimatedPomodoros) {
+      changes.estimatedPomodoros = draft.estimatedPomodoros;
+      hasChanges = true;
+    }
+
+    if (hasChanges) {
+      const changedFields: Array<keyof DetailDraft> = [];
+      if (changes.title !== undefined) changedFields.push('title');
+      if (changes.description !== undefined) changedFields.push('description');
+      if (changes.priority !== undefined) changedFields.push('priority');
+      if (changes.dueDate !== undefined) changedFields.push('dueDate');
+      if (changes.dueTime !== undefined) changedFields.push('dueTime');
+      if (changes.reminder !== undefined) changedFields.push('reminder');
+      if (changes.estimatedPomodoros !== undefined) changedFields.push('estimatedPomodoros');
+      const nextCommitted = { ...draft };
+      committedRef.current = nextCommitted;
+      setCommittedSnapshot(nextCommitted);
+      await trackFieldWrite(changedFields, updateItem(changes));
+    }
+    return hasChanges;
+  }, [
+    item.id,
+    item.dueDate,
+    repeatRule,
+    triggerRepeatAnchorHint,
+    trackFieldWrite,
+    updateItem,
+  ]);
+
+  // blur 保存 300ms 防抖（针对 time / number 等输入控件）；
+  // 标题与描述另有 200ms 输入自动落库 + blur/unmount 零延迟冲刷，防止未失焦即切任务或重载丢数据。
+  const saveRef = useRef(handleSave);
+  saveRef.current = handleSave;
+  const blurTimerRef = useRef<number | null>(null);
+  const textSaveTimerRef = useRef<number | null>(null);
+  const clearPendingSaveTimers = useCallback(() => {
+    if (blurTimerRef.current !== null) {
+      window.clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = null;
+    }
+    if (textSaveTimerRef.current !== null) {
+      window.clearTimeout(textSaveTimerRef.current);
+      textSaveTimerRef.current = null;
+    }
+  }, []);
+
+  const isDirty = isDetailDraftDirty(
+    { title, description, priority, dueDate, dueTime, reminder, estimatedPomodoros },
+    committedSnapshot,
+  );
+
+  const unsavedGuard = useUnsavedChangesGuard({
+    isDirty,
+    getIsDirty: () => isDetailDraftDirty(draftRef.current, committedRef.current),
+    copy: {
+      message: t('todo:detail.unsavedChangesPrompt', { defaultValue: '有未保存修改，确定放弃？' }),
+      continueLabel: t('todo:detail.continueEditing', { defaultValue: '继续编辑' }),
+      discardLabel: t('todo:detail.discardChanges', { defaultValue: '放弃修改' }),
+    },
+    onDiscard: () => {
+      confirmingUnsavedRef.current = false;
+      clearPendingSaveTimers();
+      const base = { ...committedRef.current };
+      draftRef.current = base;
+      setTitle(base.title);
+      setDescription(base.description);
+      setPriority(base.priority);
+      setDueDate(base.dueDate);
+      setDueTime(base.dueTime);
+      setReminder(base.reminder);
+      setEstimatedPomodoros(base.estimatedPomodoros);
+      setIntervalDraft(repeatRule ? String(repeatRule.interval) : '');
+    },
+    onContinueEditing: () => {
+      confirmingUnsavedRef.current = false;
+      const field = lastFocusedFieldRef.current;
+      if (field && field.isConnected) {
+        field.focus();
+      }
+    },
+  });
+  confirmingUnsavedRef.current = unsavedGuard.isConfirming;
+
+  const handleRequestCloseWith = useCallback(
+    (confirmClose: () => void): boolean => {
+      if (isDetailDraftDirty(draftRef.current, committedRef.current)) {
+        clearPendingSaveTimers();
+        confirmingUnsavedRef.current = true;
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && panelRef.current?.contains(active)) {
+          lastFocusedFieldRef.current = active;
+        }
+      }
+      return unsavedGuard.requestClose(confirmClose);
+    },
+    [clearPendingSaveTimers, unsavedGuard],
+  );
+
+  const handleRequestClose = useCallback(() => {
+    handleRequestCloseWith(onClose);
+  }, [handleRequestCloseWith, onClose]);
+
+  useEffect(() => {
+    if (!requestCloseRef) return;
+    requestCloseRef.current = handleRequestCloseWith;
+    return () => {
+      if (requestCloseRef.current === handleRequestCloseWith) {
+        requestCloseRef.current = null;
+      }
+    };
+  }, [requestCloseRef, handleRequestCloseWith]);
+
+  useEffect(() => {
+    if (!unsavedGuard.isConfirming) return;
+    continueEditingBtnRef.current?.focus({ preventScroll: true });
+    return registerBackHandler(() => {
+      const el = panelRef.current;
+      if (!el || !el.isConnected || el.getClientRects().length === 0) return false;
+      if (window.getComputedStyle(el).visibility === 'hidden') return false;
+      unsavedGuard.continueEditing();
+      return true;
+    }, BACK_PRIORITY.overlay);
+  }, [unsavedGuard.isConfirming, unsavedGuard.continueEditing]);
+
+  const handleBlur = useCallback(
+    (e?: React.FocusEvent<HTMLElement>) => {
+      if (confirmingUnsavedRef.current) return;
+      const nextTarget = e?.relatedTarget as HTMLElement | null;
+      if (nextTarget?.closest('[data-testid="unsaved-changes-guard-bar"], [data-todo-detail-close]')) {
+        return;
+      }
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current);
+      blurTimerRef.current = window.setTimeout(() => {
+        blurTimerRef.current = null;
+        if (confirmingUnsavedRef.current) return;
+        void saveRef.current().then((changed) => {
+          if (changed) markSaved();
+        });
+      }, 300);
+    },
+    [markSaved],
+  );
+
+  /** ⌘/Ctrl+Enter 或文本字段失焦：跳过防抖立即保存 */
+  const flushSaveNow = useCallback(() => {
+    clearPendingSaveTimers();
+    void saveRef.current().then((changed) => {
+      if (changed) markSaved();
+    });
+  }, [clearPendingSaveTimers, markSaved]);
+
+  const handleTextBlur = useCallback(
+    (e: React.FocusEvent<HTMLTextAreaElement>) => {
+      if (confirmingUnsavedRef.current) return;
+      const nextTarget = e.relatedTarget as HTMLElement | null;
+      if (nextTarget?.closest('[data-testid="unsaved-changes-guard-bar"], [data-todo-detail-close]')) {
+        return;
+      }
+      flushSaveNow();
+    },
+    [flushSaveNow],
+  );
+
+  /** 文本输入过程中短防抖自动落库：用户未失焦直接 F5 重载也不会丢失已输入的描述 */
+  const scheduleTextAutoSave = useCallback(() => {
+    if (textSaveTimerRef.current !== null) window.clearTimeout(textSaveTimerRef.current);
+    textSaveTimerRef.current = window.setTimeout(() => {
+      textSaveTimerRef.current = null;
+      if (confirmingUnsavedRef.current) return;
+      void saveRef.current().then((changed) => {
+        if (changed) markSaved();
+      });
+    }, 200);
+  }, [markSaved]);
+
+  // 卸载（关面板/切任务）及页面隐藏/刷新前无条件同步冲刷：handleSave 以 committedRef 去重，重复调用零副作用。
+  useEffect(() => {
+    const flushBeforePageExit = () => {
+      clearPendingSaveTimers();
+      void saveRef.current();
+    };
+    const disposePageHide = addTypedEventListener('pagehide', () => flushBeforePageExit());
+    const disposeBeforeUnload = addTypedEventListener('beforeunload', () => flushBeforePageExit());
+    const disposeVisibility = addTypedEventListener(
+      'visibilitychange',
+      () => {
+        if (document.visibilityState === 'hidden') flushBeforePageExit();
+      },
+      undefined,
+      'document',
+    );
+    return () => {
+      disposePageHide();
+      disposeBeforeUnload();
+      disposeVisibility();
+      flushBeforePageExit();
+    };
+  }, [clearPendingSaveTimers]);
+
+  // ===== 面板级键盘：Esc 收起（先收确认条/内联日历，有未保存修改时内联确认），⌘/Ctrl+Enter 立即保存 =====
+  // 字段级 Esc（标题/备注、标签/子任务草稿）在各自 handler 内 stopPropagation
+  const handlePanelKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        // 面板消费 Esc 后阻断冒泡：TodoMainPanel 的 document 级 Esc
+        // （清多选/关面板）不再与本层级（确认条→日历→面板）双重触发
+        e.stopPropagation();
+        if (unsavedGuard.isConfirming) {
+          e.preventDefault();
+          unsavedGuard.continueEditing();
+          return;
+        }
+        if (calendarOpen) {
+          setCalendarOpen(false);
+          return;
+        }
+        handleRequestClose();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        unsavedGuard.resetPrompt();
+        confirmingUnsavedRef.current = false;
+        // 先失焦让受控字段结束编辑（blur 的防抖随即被 flush 清掉）
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) active.blur();
+        flushSaveNow();
+        return;
+      }
+      // 列表快捷键隔离：面板内按键不冒泡到 TodoMainPanel 的 document 监听
+      // （不 preventDefault，输入框打字/按钮激活等默认行为不受影响）
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && LIST_HOTKEY_KEYS.has(e.key)) {
+        e.stopPropagation();
+      }
+    },
+    [calendarOpen, handleRequestClose, flushSaveNow, unsavedGuard],
+  );
+
+  const completedPomodoros = item.completedPomodoros || 0;
+
+  return (
+    <aside
+      ref={panelRef}
+      data-todo-detail-panel
+      onKeyDown={handlePanelKeyDown}
+      className={cn(
+        'flex h-full flex-col bg-[color:var(--shell-inspector-panel)]',
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={handleToggleSelf}
+            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:hsl(var(--primary))] focus-visible:ring-offset-1 [@media(pointer:coarse)]:p-3 [@media(pointer:coarse)]:-m-3"
+            aria-label={isCompleted ? t('todo:actions.markPending') : t('todo:actions.markCompleted')}
+          >
+            {isCompleted ? (
+              <CheckCircle
+                size={20}
+                weight="fill"
+                className={cn(
+                  'text-[color:hsl(var(--success))]',
+                  // 弹性放大回落（260ms 弹性曲线；reduced-motion 下由 CSS 侧禁用）
+                  checkPop && 'todo-check-pop',
+                )}
+              />
+            ) : (
+              <div className="group/check flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] border-[color:var(--border-default)] transition-colors duration-150 hover:border-[color:hsl(var(--primary))]">
+                <Check
+                  size={12}
+                  className="text-[color:hsl(var(--primary))] opacity-0 transition-opacity duration-150 group-hover/check:opacity-40"
+                />
+              </div>
+            )}
+          </button>
+          <span className="text-sm font-medium text-muted-foreground">
+            {t('todo:detail.title')}
+          </span>
+          <SaveTick pulse={savePulse} />
+        </div>
+        <div className="flex items-center gap-1">
+          {/* 触屏行尾播放按钮已收敛到详情：这里提供「开始专注」入口 */}
+          {!isCompleted && (
+            <DsButton
+              variant="utility"
+              size="icon"
+              iconOnly
+              onClick={handleStartFocus}
+              title={t('todo:actions.startFocusSession')}
+              aria-label={t('todo:actions.startFocusSession')}
+              // 触屏：min-h/min-w 压过 lg: 档的固定尺寸，保住 44px 命中区
+              className="!p-1.5 [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11"
+            >
+              <Play size={16} />
+            </DsButton>
+          )}
+          {!hideCloseButton && (
+            <DsButton
+              variant="utility"
+              size="icon"
+              iconOnly
+              data-todo-detail-close=""
+              onMouseDown={(e) => {
+                if (isDetailDraftDirty(draftRef.current, committedRef.current)) {
+                  e.preventDefault();
+                }
+              }}
+              onClick={handleRequestClose}
+              aria-label={t('common:actions.close')}
+              // 触屏：min-h/min-w 压过 lg: 档的固定尺寸，保住 44px 命中区
+              className="!p-1.5 [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11"
+            >
+              <X size={16} />
+            </DsButton>
+          )}
+        </div>
+      </div>
+
+      {unsavedGuard.isConfirming && (
+        <div
+          data-testid="unsaved-changes-guard-bar"
+          role="alert"
+          className="mx-4 mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-shell-control)] border border-[color:hsl(var(--warning))]/30 bg-[color:hsl(var(--warning))]/[0.08] px-3 py-2"
+        >
+          <span className="text-xs font-medium text-foreground">
+            {unsavedGuard.copy.message}
+          </span>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+            <DsButton
+              ref={continueEditingBtnRef}
+              type="button"
+              variant="utility"
+              size="sm"
+              data-testid="unsaved-changes-continue"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.stopPropagation();
+                unsavedGuard.continueEditing();
+              }}
+              className="shrink-0 whitespace-nowrap"
+            >
+              {unsavedGuard.copy.continueLabel}
+            </DsButton>
+            <DsButton
+              type="button"
+              variant="danger"
+              size="sm"
+              data-testid="unsaved-changes-discard"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.stopPropagation();
+                unsavedGuard.confirmDiscard();
+              }}
+              className="shrink-0 whitespace-nowrap"
+            >
+              {unsavedGuard.copy.discardLabel}
+            </DsButton>
+          </div>
+        </div>
+      )}
+
+      <CustomScrollArea className="flex-1 min-h-0" viewportClassName="px-5 py-5 space-y-5">
+        <Textarea
+          ref={titleRef}
+          value={title}
+          onChange={(e) => {
+            const next = e.target.value;
+            draftRef.current.title = next;
+            setTitle(next);
+            scheduleTextAutoSave();
+          }}
+          onBlur={handleTextBlur}
+          onKeyDown={(e) => {
+            // Enter 提交（失焦触发保存），Shift+Enter 换行；
+            // Esc 有未保存修改时触发内联放弃确认，干净态下失焦
+            // IME 组字中的 Enter/Esc 属于输入法，不提交也不关闭
+            if (isComposingKeyEvent(e)) return;
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              e.currentTarget.blur();
+              return;
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              if (isDetailDraftDirty(draftRef.current, committedRef.current)) {
+                lastFocusedFieldRef.current = e.currentTarget;
+                handleRequestClose();
+              } else {
+                e.currentTarget.blur();
+              }
+            }
+          }}
+          className={cn(
+            'w-full resize-none overflow-hidden bg-transparent border-0 focus-visible:ring-0 text-lg font-semibold tracking-tight leading-tight placeholder:text-muted-foreground/50 transition-colors min-h-0',
+            isCompleted && 'text-muted-foreground line-through',
+          )}
+          rows={2}
+          placeholder={t('todo:placeholders.title')}
+        />
+
+        {/* S4-09：描述/备注紧跟标题置于首屏可见区（不再沉底被滚动视口裁剪到「描述 / 更新于 / 删除」之间） */}
+        <div className="space-y-1.5" data-testid="todo-detail-description-section">
+          <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('todo:fields.description')}
+          </span>
+          <Textarea
+            ref={descriptionRef}
+            data-testid="todo-detail-description"
+            value={description}
+            onChange={(e) => {
+              const next = e.target.value;
+              draftRef.current.description = next;
+              setDescription(next);
+              scheduleTextAutoSave();
+            }}
+            onBlur={handleTextBlur}
+            onKeyDown={(e) => {
+              if (isComposingKeyEvent(e)) return;
+              // Esc 有未保存修改时触发内联放弃确认而非静默清空；换行保持原生 Enter
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (isDetailDraftDirty(draftRef.current, committedRef.current)) {
+                  lastFocusedFieldRef.current = e.currentTarget;
+                  handleRequestClose();
+                } else {
+                  e.currentTarget.blur();
+                }
+              }
+            }}
+            placeholder={t('todo:placeholders.description')}
+            rows={3}
+            className="w-full resize-none overflow-hidden leading-relaxed min-h-[4.75rem]"
+          />
+          {description.trim().length > 0 && (
+            <span className="sr-only" data-testid="todo-detail-description-text">
+              {description}
+            </span>
+          )}
+        </div>
+
+        {/* 子任务区（仅顶层任务；紧随描述置于首屏可见区，提供逐条勾选框、删除线与实时进度） */}
+        {!isSubtask && (
+          <div className={SECTION_CLASS}>
+            <SubtaskSection item={item} subtasks={subtasks} />
+          </div>
+        )}
+
+        {/* 属性面板 — 扁平属性行，统一圆角/悬停语言 */}
+        <div className="space-y-0.5">
+          <div className={PROPERTY_ROW_CLASS}>
+            <span className="w-[4.75rem] flex-shrink-0 text-xs text-muted-foreground">
+              {t('todo:fields.priority')}
+            </span>
+            <SegmentedControl<TodoPriority>
+              ariaLabel={t('todo:fields.priority')}
+              value={priority}
+              onValueChange={(p) => {
+                draftRef.current.priority = p;
+                syncCommitted({ priority: p });
+                setPriority(p);
+                void trackFieldWrite(['priority'], updateItem({ id: item.id, priority: p })).then(markSaved);
+              }}
+              size="compact"
+              className="flex-wrap"
+              itemClassName="!h-auto !px-2 !py-0.5 text-xs font-medium [@media(pointer:coarse)]:!min-h-11"
+              options={(['none', 'low', 'medium', 'high', 'urgent'] as TodoPriority[]).map((p) => {
+                const isActive = priority === p;
+                return {
+                  value: p,
+                  title: t(PRIORITY_CONFIG[p].labelKey),
+                  label: (
+                    <span className={isActive ? PRIORITY_CONFIG[p].color : ''}>
+                      {t(PRIORITY_CONFIG[p].labelKey)}
+                    </span>
+                  ),
+                };
+              })}
+            />
+          </div>
+
+          <div className={PROPERTY_ROW_CLASS}>
+            <span className="flex w-[4.75rem] flex-shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <Calendar size={14} />
+              {t('todo:fields.dueDate')}
+            </span>
+            <div className="flex flex-1 items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="todo-detail-due-date"
+                onClick={() => setCalendarOpen((v) => !v)}
+                aria-expanded={calendarOpen}
+                title={dueDate || undefined}
+                className={cn(
+                  'flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-[var(--radius-shell-control)] px-2 py-1 text-left text-sm [@media(pointer:coarse)]:min-h-11',
+                  'transition-colors duration-150 hover:bg-[color:var(--interactive-hover)]',
+                  'focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:hsl(var(--primary))]',
+                  dueDate ? 'text-foreground' : 'text-muted-foreground/70',
+                )}
+              >
+                <span className="truncate">
+                  {dueDate
+                    ? formatDueDateLabel(dueDate, t, i18n.language)
+                    : t('todo:reschedule.pickDate')}
+                </span>
+                <CaretDown
+                  size={12}
+                  className={cn(
+                    'flex-shrink-0 text-muted-foreground/60 transition-transform duration-200 motion-reduce:transition-none',
+                    calendarOpen && 'rotate-180',
+                  )}
+                />
+              </button>
+              {/* 重复任务需要锚定日期：开启重复时不提供一键清空 */}
+              {dueDate && !repeatRule && (
+                <DsButton
+                  variant="utility"
+                  size="icon"
+                  iconOnly
+                  onClick={clearDueDate}
+                  aria-label={t('todo:reschedule.clear')}
+                  title={t('todo:reschedule.clear')}
+                  className="!p-1 [@media(pointer:coarse)]:!p-3 [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11"
+                >
+                  <X size={13} />
+                </DsButton>
+              )}
+            </div>
+          </div>
+
+          {/* 日期快捷 chip（今天/明天/周末/下周一），内联月历兜底 */}
+          <div className={cn(CHIP_INDENT_CLASS, 'pb-1')}>
+            <span className="w-[4.75rem] flex-shrink-0" />
+            <div className="flex flex-1 flex-wrap items-center gap-1">
+              {quickDates.map((opt) => (
+                <QuickChip
+                  key={opt.key}
+                  active={dueDate === opt.date}
+                  onClick={() => applyDueDate(opt.date)}
+                  title={opt.date}
+                >
+                  {t(`todo:reschedule.${opt.key}`)}
+                </QuickChip>
+              ))}
+            </div>
+          </div>
+
+          {/* 内联月历（选中即收起；Esc 也可收起） */}
+          <InlineReveal open={calendarOpen}>
+            <div className={cn(CHIP_INDENT_CLASS, 'pb-1.5')}>
+              <span className="hidden w-[4.75rem] flex-shrink-0 sm:block" />
+              <div className="min-w-0 flex-1 rounded-[var(--radius-shell-control)] border border-[color:var(--border-default)] bg-[color:var(--surface-muted)]/40 p-2">
+                <MiniCalendar
+                  value={dueDate}
+                  onSelect={(date) => {
+                    applyDueDate(date);
+                    setCalendarOpen(false);
+                  }}
+                />
+              </div>
+            </div>
+          </InlineReveal>
+
+          <div className={PROPERTY_ROW_CLASS}>
+            <span className="w-[4.75rem] flex-shrink-0 text-xs text-muted-foreground">
+              {t('todo:fields.dueTime')}
+            </span>
+            <Input
+              ref={dueTimeRef}
+              type="time"
+              data-testid="todo-detail-due-time"
+              aria-label={t('todo:fields.dueTime')}
+              value={dueTime}
+              onChange={(e) => {
+                applyDueTime(e.target.value);
+              }}
+              onBlur={handleBlur}
+              className="flex-1"
+            />
+          </div>
+
+          <div className={PROPERTY_ROW_CLASS}>
+            <span className="flex w-[4.75rem] flex-shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <Bell size={14} />
+              {t('todo:fields.reminder')}
+            </span>
+            <div className="flex flex-1 items-center gap-1.5">
+              <Input
+                ref={reminderRef}
+                type="datetime-local"
+                data-testid="todo-detail-reminder"
+                aria-label={t('todo:fields.reminder')}
+                value={reminder}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  draftRef.current.reminder = next;
+                  setReminder(next);
+                  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(next)) {
+                    applyReminder(next);
+                  }
+                }}
+                onBlur={handleBlur}
+                className="flex-1"
+              />
+              {reminder && (
+                <DsButton
+                  variant="utility"
+                  size="icon"
+                  iconOnly
+                  onClick={() => applyReminder('')}
+                  aria-label={t('todo:reminder.clear')}
+                  className="!p-1 [@media(pointer:coarse)]:!p-3 [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!min-w-11"
+                >
+                  <X size={13} />
+                </DsButton>
+              )}
+            </div>
+          </div>
+
+          {/* 提醒快捷 chip（准点/提前 15 分/提前 1 小时）——需要截止日期作基准 */}
+          <InlineReveal open={Boolean(dueDate)}>
+            <div className={cn(CHIP_INDENT_CLASS, 'pb-1')}>
+              <span className="w-[4.75rem] flex-shrink-0" />
+              <div className="flex flex-1 flex-wrap items-center gap-1">
+                {REMINDER_QUICK_OFFSETS.map(({ key, minutes }) => {
+                  const value = dueDate ? reminderFromDue(dueDate, dueTime, minutes) : '';
+                  return (
+                    <QuickChip
+                      key={key}
+                      active={Boolean(value) && reminder === value}
+                      onClick={() => value && applyReminder(value)}
+                      title={value.replace('T', ' ')}
+                    >
+                      {t(`todo:detail.${key}`)}
+                    </QuickChip>
+                  );
+                })}
+              </div>
+            </div>
+          </InlineReveal>
+
+          <div className={PROPERTY_ROW_CLASS}>
+            <span className="flex w-[4.75rem] flex-shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <Repeat size={14} />
+              {t('todo:fields.repeat')}
+            </span>
+            <SegmentedControl<TodoRepeatFreq | 'none'>
+              ariaLabel={t('todo:fields.repeat')}
+              value={repeatRule?.freq ?? 'none'}
+              onValueChange={handleRepeatChange}
+              size="compact"
+              className="flex-wrap"
+              itemClassName="!h-auto !px-2 !py-0.5 text-xs font-medium [@media(pointer:coarse)]:!min-h-11"
+              options={REPEAT_OPTIONS.map((opt) => ({
+                value: opt.value,
+                title: t(opt.labelKey),
+                label: <span>{t(opt.labelKey)}</span>,
+              }))}
+            />
+          </div>
+
+          {/* 重复任务清空到期日 → 已自动回填今天的内联提示 */}
+          <InlineReveal open={repeatAnchorHint}>
+            <div className="flex items-center gap-3 px-2 -mx-2 py-1">
+              <span className="w-[4.75rem] flex-shrink-0" />
+              <span className="text-xs text-[color:hsl(var(--warning))]" role="status">
+                {t('todo:detail.repeatNeedsDueDate')}
+              </span>
+            </div>
+          </InlineReveal>
+
+          {/* 自定义间隔：如「每 2 周」（weekdays 语义固定，不提供间隔） */}
+          {repeatRule && repeatRule.freq !== 'weekdays' && (
+            <div className={PROPERTY_ROW_CLASS}>
+              <span className="w-[4.75rem] flex-shrink-0 text-xs text-muted-foreground">
+                {t('todo:fields.repeatInterval')}
+              </span>
+              <div className="flex flex-1 items-center gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={999}
+                  value={intervalDraft}
+                  onChange={(e) => setIntervalDraft(e.target.value)}
+                  onBlur={handleIntervalCommit}
+                  onKeyDown={(e) => {
+                    if (isComposingKeyEvent(e)) return;
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleIntervalCommit();
+                    }
+                  }}
+                  className="w-20 tabular-nums"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* weekly：多选星期（如「每周一、三、五」） */}
+          {repeatRule?.freq === 'weekly' && (
+            <div className={PROPERTY_ROW_CLASS}>
+              <span className="hidden w-[4.75rem] flex-shrink-0 sm:block" />
+              <div
+                className="flex flex-wrap items-center gap-1"
+                role="group"
+                aria-label={t('todo:repeat.pickWeekdays')}
+              >
+                {[1, 2, 3, 4, 5, 6, 0].map((day) => {
+                  const active = repeatRule.byWeekday?.includes(day) ?? false;
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleToggleWeekday(day)}
+                      className={cn(
+                        'h-11 w-11 rounded-full text-xs font-medium transition-colors duration-150 sm:h-6 sm:w-6 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11',
+                        active
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted text-muted-foreground hover:bg-[color:var(--interactive-hover)]',
+                      )}
+                    >
+                      {t(`todo:repeat.weekdayShort.${day}`)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 重复规则的人类可读摘要 + 下次出现预览（完成当前后将滚动到该日期） */}
+          {repeatRule && (
+            <div className="flex items-center gap-3 px-2 -mx-2 py-1">
+              <span className="w-[4.75rem] flex-shrink-0" />
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground/80">
+                <span className="font-medium text-muted-foreground">
+                  {repeatRuleLabel(repeatRule, t)}
+                </span>
+                {nextOccurrence && (
+                  <span className="inline-flex items-center gap-1">
+                    <ArrowRight size={11} />
+                    {t('todo:repeat.nextOccurrence', { date: nextOccurrence })}
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
+
+          <div className={cn(PROPERTY_ROW_CLASS, 'items-start')}>
+            <span className="flex w-[4.75rem] flex-shrink-0 items-center gap-1.5 pt-1.5 text-xs text-muted-foreground">
+              <Tag size={14} />
+              {t('todo:fields.tags')}
+            </span>
+            <TagsEditor tags={tags} onChange={handleTagsChange} suggestions={tagSuggestions} />
+          </div>
+
+          <div className={PROPERTY_ROW_CLASS}>
+            <span className="flex w-[4.75rem] flex-shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <Brain size={14} />
+              {t('todo:fields.pomodoros')}
+            </span>
+            <div className="flex flex-1 items-center gap-2">
+              <Input
+                type="number"
+                min={0}
+                max={99}
+                value={estimatedPomodoros || ''}
+                onChange={(e) => {
+                  const next = Number(e.target.value) || 0;
+                  draftRef.current.estimatedPomodoros = next;
+                  setEstimatedPomodoros(next);
+                }}
+                onBlur={handleBlur}
+                placeholder="0"
+                className="w-20 tabular-nums"
+              />
+              {completedPomodoros > 0 && !estimatedPomodoros && (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {t('todo:pomodoro.completedCount', { count: completedPomodoros })}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* 番茄进度点阵（预估 vs 已完成） */}
+          {Boolean(estimatedPomodoros) && (
+            <div className="flex items-center gap-3 px-2 -mx-2 py-1">
+              <span className="w-[4.75rem] flex-shrink-0" />
+              <div
+                className="flex flex-1 items-center gap-2"
+                title={t('todo:detail.pomodoroProgress', {
+                  done: completedPomodoros,
+                  total: estimatedPomodoros,
+                })}
+              >
+                <PomodoroDots done={completedPomodoros} total={estimatedPomodoros} />
+                <span className="text-xs tabular-nums text-muted-foreground/70">
+                  {completedPomodoros}/{estimatedPomodoros}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className={SECTION_CLASS}>
+          <LinkedResourcesSection item={item} onSaved={markSaved} />
+        </div>
+
+        {/* 专注历史（有记录才显示） */}
+        {pomodoroHistory.length > 0 && (
+          <div className={SECTION_CLASS}>
+            <FocusHistorySection
+              records={pomodoroHistory}
+              onStartFocus={isCompleted ? undefined : handleStartFocus}
+            />
+          </div>
+        )}
+      </CustomScrollArea>
+
+      {/* 底部安全区由 MobileDetailOverlay 容器统一兜底，此处不再重复叠加 */}
+      <div className="flex items-center justify-between gap-3 border-t border-border/35 px-4 py-3">
+        {!confirmingDelete && (
+          <span
+            data-testid="todo-detail-updated-at"
+            className="min-w-0 flex-shrink truncate text-xs text-muted-foreground"
+          >
+            {item.updatedAt
+              ? t('todo:detail.updatedAt', {
+                  date: new Date(item.updatedAt).toLocaleDateString(),
+                })
+              : ''}
+          </span>
+        )}
+        <InlineConfirmDelete
+          label={t('common:actions.delete')}
+          question={t('todo:detail.deleteConfirm')}
+          confirmLabel={t('common:actions.delete')}
+          cancelLabel={t('common:actions.cancel')}
+          onConfirmingChange={setConfirmingDelete}
+          onConfirm={() => {
+            if (deletingRef.current) return;
+            deletingRef.current = true;
+            clearPendingSaveTimers();
+            draftRef.current = { ...committedRef.current };
+            void Promise.resolve(deleteItem(item.id)).finally(() => {
+              deletingRef.current = false;
+            });
+            onClose();
+          }}
+        />
+      </div>
+    </aside>
+  );
+};

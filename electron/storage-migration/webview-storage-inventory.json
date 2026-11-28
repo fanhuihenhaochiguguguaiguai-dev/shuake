@@ -1,0 +1,4253 @@
+{
+ "generatedFrom": "src/** (static AST, per file)",
+ "summary": {
+  "filesWithLocalStorage": 214,
+  "prodFilesWithLocalStorage": 139,
+  "prodSites": 439,
+  "prodLocalStorageKeys": 131,
+  "prodLocalStoragePatterns": 11,
+  "prodLocalStorageUnresolvedSites": 53,
+  "prodSessionStorageSites": 27,
+  "prodModuleLevelSites": 4,
+  "prodUnguardedSites": 32,
+  "prodIndexedDbSites": 2,
+  "zustandPersist": 8
+ },
+ "keys": [
+  {
+   "area": "localStorage",
+   "key": "__WB_INTERACTION_TRACE__",
+   "keyKind": "literal",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/core/interactionTrace.ts:511"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "*::*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:356",
+    "src/mcp/mcpService.ts:363",
+    "src/mcp/mcpService.ts:370",
+    "src/mcp/mcpService.ts:401",
+    "src/mcp/mcpService.ts:417",
+    "src/mcp/mcpService.ts:420",
+    "src/mcp/mcpService.ts:423"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "**",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/previews"
+   ],
+   "sites": [
+    "src/components/previews/pinnedArtifactContextBridge.ts:35"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "app/workbench"
+   ],
+   "sites": [
+    "src/app/workbench/lazyDesktop.ts:41"
+   ],
+   "expr": "WORKBENCH_MODE_CACHE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:99"
+   ],
+   "expr": "draftKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:112"
+   ],
+   "expr": "draftKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:375"
+   ],
+   "expr": "ESSAY_SELECTED_MODE_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:387"
+   ],
+   "expr": "ESSAY_SELECTED_MODE_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:561"
+   ],
+   "expr": "ESSAY_SELECTED_MODE_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:771"
+   ],
+   "expr": "draftKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:785"
+   ],
+   "expr": "draftKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "components/exam-sprint"
+   ],
+   "sites": [
+    "src/components/exam-sprint/UnifiedDailySprintPlayer.tsx:680"
+   ],
+   "expr": "prev.mindmapStorageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/exam-sprint"
+   ],
+   "sites": [
+    "src/components/exam-sprint/UnifiedDailySprintPlayer.tsx:682"
+   ],
+   "expr": "prev.mindmapStorageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/exam-sprint"
+   ],
+   "sites": [
+    "src/components/exam-sprint/UnifiedDailySprintPlayer.tsx:728"
+   ],
+   "expr": "mindmapStorageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/exam-sprint"
+   ],
+   "sites": [
+    "src/components/exam-sprint/sprintCheckpointStorage.ts:51"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "components/exam-sprint"
+   ],
+   "sites": [
+    "src/components/exam-sprint/sprintCheckpointStorage.ts:96"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/exam-sprint"
+   ],
+   "sites": [
+    "src/components/exam-sprint/sprintCheckpointStorage.ts:114"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "components/exam-sprint"
+   ],
+   "sites": [
+    "src/components/exam-sprint/sprintCheckpointStorage.ts:133"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/shared"
+   ],
+   "sites": [
+    "src/components/shared/Resizable.tsx:10"
+   ],
+   "expr": "storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/shared"
+   ],
+   "sites": [
+    "src/components/shared/Resizable.tsx:22"
+   ],
+   "expr": "storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "demo/app"
+   ],
+   "sites": [
+    "src/demo/app/main.tsx:67"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/PersistentSetManager.ts:32"
+   ],
+   "expr": "this.storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/PersistentSetManager.ts:58"
+   ],
+   "expr": "this.storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/skillSettingsMirror.ts:67"
+   ],
+   "expr": "SKILL_UI_LOCAL_KEYS[name]"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/skillSettingsMirror.ts:74 (no try)"
+   ],
+   "expr": "SKILL_UI_LOCAL_KEYS[name]"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/skillSettingsMirror.ts:97"
+   ],
+   "expr": "SKILL_UI_LOCAL_KEYS[name]"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/media-studio"
+   ],
+   "sites": [
+    "src/features/media-studio/components/MediaLibraryPage.tsx:126"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/mindmap"
+   ],
+   "sites": [
+    "src/features/mindmap/hooks/useCanvasDragMode.ts:29"
+   ],
+   "expr": "storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/mindmap"
+   ],
+   "sites": [
+    "src/features/mindmap/hooks/useCanvasDragMode.ts:59"
+   ],
+   "expr": "storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/CloudStorageSection.tsx:804"
+   ],
+   "expr": "CONFIG_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/CloudStorageSection.tsx:805"
+   ],
+   "expr": "cloudApi.CLOUD_STORAGE_SSOT_MIGRATED_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/CloudStorageSection.tsx:1246 (no try)"
+   ],
+   "expr": "CONFIG_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/CloudStorageSection.tsx:1247 (no try)"
+   ],
+   "expr": "cloudApi.CLOUD_STORAGE_LEGACY_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/CloudStorageSection.tsx:1248 (no try)"
+   ],
+   "expr": "cloudApi.CLOUD_STORAGE_SSOT_MIGRATED_STORAGE_KEY"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/content/ResourceAppWorkspace.tsx:75"
+   ],
+   "expr": "sidebarPreferenceKey(type)"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/content/ResourceAppWorkspace.tsx:84"
+   ],
+   "expr": "sidebarPreferenceKey(type)"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/DesktopContextMenu.tsx:63"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/DesktopContextMenu.tsx:80"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/WallpaperManagerDialog.tsx:61"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/WorkbenchDesktop.tsx:210"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/desktopNameStore.ts:46"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/core/snapshot.ts:83 (no try)"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/core/snapshot.ts:90 (no try)"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "hooks/useAppInitialization.ts"
+   ],
+   "sites": [
+    "src/hooks/useAppInitialization.ts:119"
+   ],
+   "expr": "storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:1219 (no try)"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/ensureNamedExam.ts"
+   ],
+   "sites": [
+    "src/utils/ensureNamedExam.ts:10"
+   ],
+   "expr": "storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "utils/ensureNamedExam.ts"
+   ],
+   "sites": [
+    "src/utils/ensureNamedExam.ts:22"
+   ],
+   "expr": "storageKey"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "utils/settingsApi.ts"
+   ],
+   "sites": [
+    "src/utils/settingsApi.ts:11"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/settingsApi.ts"
+   ],
+   "sites": [
+    "src/utils/settingsApi.ts:24 (no try)"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/settingsApi.ts"
+   ],
+   "sites": [
+    "src/utils/settingsApi.ts:34 (no try)"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/settingsApi.ts"
+   ],
+   "sites": [
+    "src/utils/settingsApi.ts:42 (no try)"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "utils/settingsApi.ts"
+   ],
+   "sites": [
+    "src/utils/settingsApi.ts:90 (no try)"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/systemApi.ts"
+   ],
+   "sites": [
+    "src/utils/systemApi.ts:130"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/systemApi.ts"
+   ],
+   "sites": [
+    "src/utils/systemApi.ts:145"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/systemApi.ts"
+   ],
+   "sites": [
+    "src/utils/systemApi.ts:231"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "utils/systemApi.ts"
+   ],
+   "sites": [
+    "src/utils/systemApi.ts:232"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "localStorage",
+   "key": "ai-mistake-manager-config",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/useSettingsConfig.ts:334",
+    "src/features/settings/components/useSettingsConfig.ts:340"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "AIMM_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "utils/testMode.ts"
+   ],
+   "sites": [
+    "src/utils/testMode.ts:35",
+    "src/utils/testMode.ts:38"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "AIMM_TEST_MODE",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "utils/testMode.ts"
+   ],
+   "sites": [
+    "src/utils/testMode.ts:29",
+    "src/utils/testMode.ts:32"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "aimm-theme-mode",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "hooks/useTheme.ts"
+   ],
+   "sites": [
+    "src/hooks/useTheme.ts:204",
+    "src/hooks/useTheme.ts:207"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "aimm-theme-palette",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "hooks/useTheme.ts"
+   ],
+   "sites": [
+    "src/hooks/useTheme.ts:209",
+    "src/hooks/useTheme.ts:212"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "anki_cards_cache",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "services/ankiApiAdapter.ts"
+   ],
+   "sites": [
+    "src/services/ankiApiAdapter.ts:136",
+    "src/services/ankiApiAdapter.ts:140"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "CA_INTEGRATION_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/ChatAnkiIntegrationTestPlugin.tsx:59",
+    "src/debug-panel/plugins/ChatAnkiIntegrationTestPlugin.tsx:60"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "chat-v2-group-collapsed",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/hooks/useGroupCollapse.ts:7",
+    "src/features/chat/hooks/useGroupCollapse.ts:29",
+    "src/features/chat/hooks/useGroupCollapse.ts:42",
+    "src/features/chat/hooks/useGroupCollapse.ts:67"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "chat-v2-last-session-id",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/ModernSidebar.tsx",
+    "features/chat"
+   ],
+   "sites": [
+    "src/components/ModernSidebar.tsx:348",
+    "src/features/chat/hooks/useSessionManagement.ts:121",
+    "src/features/chat/hooks/useSessionManagement.ts:141",
+    "src/features/chat/hooks/useSessionManagement.ts:145",
+    "src/features/chat/hooks/useSessionManagement.ts:206",
+    "src/features/chat/hooks/useSessionManagement.ts:208"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "chat-v2-sidebar-expanded-folders",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/pages/SessionSidebarContent.tsx:73",
+    "src/features/chat/pages/SessionSidebarContent.tsx:403"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "chat-v2:default-permission-preset",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/core/session/permissionPresetDefaults.ts:33",
+    "src/features/chat/core/session/permissionPresetDefaults.ts:58",
+    "src/features/chat/core/session/permissionPresetDefaults.ts:77"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "chat.mobileEmptyBadgeSnooze",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/components/ui/MobileEmptyStateToggle.tsx:57",
+    "src/features/chat/components/ui/MobileEmptyStateToggle.tsx:114",
+    "src/features/chat/components/ui/MobileEmptyStateToggle.tsx:126"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "CITATION_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/CitationTestPlugin.tsx:105",
+    "src/debug-panel/plugins/CitationTestPlugin.tsx:112"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "cloud_storage_ftp_risk_warning_v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/CloudStorageSection.tsx:626 (no try)",
+    "src/features/settings/components/CloudStorageSection.tsx:629 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "complex_templates_force_imported",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "utils/forceImportTemplates.ts"
+   ],
+   "sites": [
+    "src/utils/forceImportTemplates.ts:88",
+    "src/utils/forceImportTemplates.ts:140 (no try)",
+    "src/utils/forceImportTemplates.ts:150 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dataGovernance.backupVerification.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/DataGovernanceDashboard.tsx:697",
+    "src/features/settings/components/DataGovernanceDashboard.tsx:715"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deep-student-config",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/useSettingsConfig.ts:331",
+    "src/features/settings/components/useSettingsConfig.ts:338",
+    "src/features/settings/components/useSettingsConfig.ts:443"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deep-student:chat:recent-models:v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/hooks/useRecentChatModels.ts:12",
+    "src/features/chat/hooks/useRecentChatModels.ts:30"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deep-student:mindmap-clipboard:v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/mindmap"
+   ],
+   "sites": [
+    "src/features/mindmap/utils/clipboardCodec.ts:303",
+    "src/features/mindmap/utils/clipboardCodec.ts:307",
+    "src/features/mindmap/utils/clipboardCodec.ts:316"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deep-student:mindmap-preferences:v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/mindmap"
+   ],
+   "sites": [
+    "src/features/mindmap/utils/mindmapPreferences.ts:53",
+    "src/features/mindmap/utils/mindmapPreferences.ts:72",
+    "src/features/mindmap/utils/mindmapPreferences.ts:87"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deep-student.pending-recovery-receipt",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "app/hooks",
+    "features/data-recovery"
+   ],
+   "sites": [
+    "src/app/hooks/useViewRedirects.ts:16",
+    "src/app/hooks/useViewRedirects.ts:18",
+    "src/features/data-recovery/RecoveryCenter.tsx:233",
+    "src/features/data-recovery/dataRecoveryApi.ts:178"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deep-student.skill-enable-overrides",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/skillEnableStorage.ts:23",
+    "src/features/chat/skills/skillEnableStorage.ts:36 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deep-student.skill-trust-overrides",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/skillTrustStorage.ts:45",
+    "src/features/chat/skills/skillTrustStorage.ts:58 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deepstudent_legal_consent",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/legal"
+   ],
+   "sites": [
+    "src/components/legal/UserAgreementDialog.tsx:40",
+    "src/components/legal/UserAgreementDialog.tsx:67"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deepstudent.memoryAttributionSnapshots.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/components/message/memoryAttributionSnapshot.ts:290",
+    "src/features/chat/components/message/memoryAttributionSnapshot.ts:314",
+    "src/features/chat/components/message/memoryAttributionSnapshot.ts:351"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "deepstudent.skillAttributionSnapshots.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/components/message/skillAttributionSnapshot.ts:263",
+    "src/features/chat/components/message/skillAttributionSnapshot.ts:287",
+    "src/features/chat/components/message/skillAttributionSnapshot.ts:324"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "desktop.acr.undoJournal.v3",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/core/agentUndoJournal.ts:71",
+    "src/features/workbench/core/agentUndoJournal.ts:125",
+    "src/features/workbench/core/agentUndoJournal.ts:234"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "desktop.workbenchDesktopName",
+   "keyKind": "literal",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/desktopNameStore.ts:97"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "desktop.workbenchGlassClarity",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/core/liquidGlassAppearanceStore.ts:56",
+    "src/features/workbench/core/liquidGlassAppearanceStore.ts:67",
+    "src/features/workbench/core/liquidGlassAppearanceStore.ts:267"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "desktop.workbenchMode",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "app/hooks",
+    "demo/main.tsx"
+   ],
+   "sites": [
+    "src/app/hooks/useWorkbenchMode.ts:32",
+    "src/app/hooks/useWorkbenchMode.ts:43",
+    "src/demo/main.tsx:55 (module-level) (no try)",
+    "src/demo/main.tsx:56 (module-level) (no try)",
+    "src/demo/main.tsx:59 (no try)",
+    "src/demo/main.tsx:61 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds-update-channel",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useAppUpdater.ts"
+   ],
+   "sites": [
+    "src/hooks/useAppUpdater.ts:193",
+    "src/hooks/useAppUpdater.ts:198"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds-update-frequency",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useAppUpdater.ts"
+   ],
+   "sites": [
+    "src/hooks/useAppUpdater.ts:117",
+    "src/hooks/useAppUpdater.ts:125"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds-update-frequency-days",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useAppUpdater.ts"
+   ],
+   "sites": [
+    "src/hooks/useAppUpdater.ts:135",
+    "src/hooks/useAppUpdater.ts:141"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds-update-last-check",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useAppUpdater.ts"
+   ],
+   "sites": [
+    "src/hooks/useAppUpdater.ts:168",
+    "src/hooks/useAppUpdater.ts:174"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds-update-no-remind",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useAppUpdater.ts"
+   ],
+   "sites": [
+    "src/hooks/useAppUpdater.ts:128",
+    "src/hooks/useAppUpdater.ts:153",
+    "src/hooks/useAppUpdater.ts:159",
+    "src/hooks/useAppUpdater.ts:161"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds-update-skipped-version",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useAppUpdater.ts"
+   ],
+   "sites": [
+    "src/hooks/useAppUpdater.ts:145",
+    "src/hooks/useAppUpdater.ts:149"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds:plugin-agent-tool-titles",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "ui-kernel/services"
+   ],
+   "sites": [
+    "src/ui-kernel/services/plugin-tools.ts:19",
+    "src/ui-kernel/services/plugin-tools.ts:60",
+    "src/ui-kernel/services/plugin-tools.ts:67"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds:plugin-manager:contribution-points",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/plugin-manager"
+   ],
+   "sites": [
+    "src/features/plugin-manager/contributions.ts:19",
+    "src/features/plugin-manager/contributions.ts:34"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.essay_grading.custom_rubrics.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/essay-grading",
+    "essay-grading/modeIds.ts"
+   ],
+   "sites": [
+    "src/components/essay-grading/rubricResultContext.ts:42",
+    "src/essay-grading/modeIds.ts:20",
+    "src/essay-grading/modeIds.ts:53"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.pdfjs.remoteAssetBase",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "utils/pdfAssets.ts"
+   ],
+   "sites": [
+    "src/utils/pdfAssets.ts:80"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.sandbox.workbench.draft.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/sandbox"
+   ],
+   "sites": [
+    "src/features/sandbox/store/useSandboxWorkbenchStore.ts:62",
+    "src/features/sandbox/store/useSandboxWorkbenchStore.ts:114",
+    "src/features/sandbox/store/useSandboxWorkbenchStore.ts:117"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.studySpace.activeId.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/exam-sprint",
+    "features/mindmap",
+    "features/workbench",
+    "stores/studySpaceStore.ts"
+   ],
+   "sites": [
+    "src/components/exam-sprint/sprintLauncherStore.ts:38",
+    "src/features/mindmap/utils/excerptIngest.ts:773",
+    "src/features/workbench/core/spaceSnapshots.ts:91",
+    "src/stores/studySpaceStore.ts:53",
+    "src/stores/studySpaceStore.ts:74"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.studySpace.autoScopedSessions.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/study-space"
+   ],
+   "sites": [
+    "src/components/study-space/useSpaceAutoScope.ts:28",
+    "src/components/study-space/useSpaceAutoScope.ts:50",
+    "src/components/study-space/useSpaceAutoScope.ts:66"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.superAgent.enabled",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "stores/superAgentEnabledStore.ts"
+   ],
+   "sites": [
+    "src/stores/superAgentEnabledStore.ts:46",
+    "src/stores/superAgentEnabledStore.ts:62"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.superAgent.sessionId",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "stores/superAgentEnabledStore.ts"
+   ],
+   "sites": [
+    "src/stores/superAgentEnabledStore.ts:54",
+    "src/stores/superAgentEnabledStore.ts:63",
+    "src/stores/superAgentEnabledStore.ts:64"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.translation.draft.*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "translation/sessionPrefs.ts"
+   ],
+   "sites": [
+    "src/translation/sessionPrefs.ts:88",
+    "src/translation/sessionPrefs.ts:100",
+    "src/translation/sessionPrefs.ts:127"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.translation.versions.v1.*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/TranslateWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/TranslateWorkbench.tsx:222",
+    "src/components/TranslateWorkbench.tsx:279",
+    "src/components/TranslateWorkbench.tsx:342"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "ds.ui.themeVariant",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/themeVariants.ts:24",
+    "src/features/settings/themeVariants.ts:44",
+    "src/features/settings/themeVariants.ts:45"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DBG_DISPLAY_LIMIT",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/StreamingDebuggerPlugin.tsx:144",
+    "src/debug-panel/plugins/StreamingDebuggerPlugin.tsx:151"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DBG_MAXBUF",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/StreamingDebuggerPlugin.tsx:128",
+    "src/debug-panel/plugins/StreamingDebuggerPlugin.tsx:137"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DBG_POS",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/host"
+   ],
+   "sites": [
+    "src/debug-panel/host/useFloatingFrame.ts:19",
+    "src/debug-panel/host/useFloatingFrame.ts:74"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DBG_SIZE",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/host"
+   ],
+   "sites": [
+    "src/debug-panel/host/useFloatingFrame.ts:33",
+    "src/debug-panel/host/useFloatingFrame.ts:81"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DBG_VIEW",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/StreamingDebuggerPlugin.tsx:175",
+    "src/debug-panel/plugins/StreamingDebuggerPlugin.tsx:183"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DEBUG_ACTIVATED",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/host"
+   ],
+   "sites": [
+    "src/debug-panel/host/usePanelPreferences.ts:27",
+    "src/debug-panel/host/usePanelPreferences.ts:63"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DEBUG_ENABLED",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins",
+    "utils/pdfDebug.ts"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/TimelineSourceMonitorPlugin.tsx:132",
+    "src/debug-panel/plugins/TimelineSourceMonitorPlugin.tsx:139",
+    "src/utils/pdfDebug.ts:23 (module-level)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DEBUG_FAVORITES",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/host"
+   ],
+   "sites": [
+    "src/debug-panel/host/usePanelPreferences.ts:13",
+    "src/debug-panel/host/usePanelPreferences.ts:49"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DEBUG_MASTER_SWITCH",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/debugMasterSwitch.ts"
+   ],
+   "sites": [
+    "src/debug-panel/debugMasterSwitch.ts:19",
+    "src/debug-panel/debugMasterSwitch.ts:29"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_DEBUG_PLUGIN",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "debug-panel/DebugPanelHost.tsx"
+   ],
+   "sites": [
+    "src/debug-panel/DebugPanelHost.tsx:61 (no try)",
+    "src/debug-panel/DebugPanelHost.tsx:70 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "utils/testMode.ts"
+   ],
+   "sites": [
+    "src/utils/testMode.ts:36",
+    "src/utils/testMode.ts:37",
+    "src/utils/testMode.ts:177",
+    "src/utils/testMode.ts:218"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_TEST_MODE",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "utils/emitDebug.ts",
+    "utils/testMode.ts"
+   ],
+   "sites": [
+    "src/utils/emitDebug.ts:66",
+    "src/utils/testMode.ts:30",
+    "src/utils/testMode.ts:31",
+    "src/utils/testMode.ts:66",
+    "src/utils/testMode.ts:88",
+    "src/utils/testMode.ts:99"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "DSTU_UI_LAB_ENABLED",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "utils/uiLabToggle.ts"
+   ],
+   "sites": [
+    "src/utils/uiLabToggle.ts:9",
+    "src/utils/uiLabToggle.ts:17"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-command-favorites",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "command-palette/registry"
+   ],
+   "sites": [
+    "src/command-palette/registry/commandFavorites.ts:24",
+    "src/command-palette/registry/commandFavorites.ts:40"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-command-history",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "command-palette/registry"
+   ],
+   "sites": [
+    "src/command-palette/registry/commandHistory.ts:31",
+    "src/command-palette/registry/commandHistory.ts:46"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-custom-shortcuts",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "command-palette/registry"
+   ],
+   "sites": [
+    "src/command-palette/registry/shortcutManager.ts:76",
+    "src/command-palette/registry/shortcutManager.ts:97",
+    "src/command-palette/registry/shortcutManager.ts:98",
+    "src/command-palette/registry/shortcutManager.ts:117"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-debug-toggle-pos",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/dev"
+   ],
+   "sites": [
+    "src/components/dev/GlobalDebugPanel.tsx:43",
+    "src/components/dev/GlobalDebugPanel.tsx:239"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-dev-recovery-fab-pos",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "dev/DevMobileRecoveryFab.tsx"
+   ],
+   "sites": [
+    "src/dev/DevMobileRecoveryFab.tsx:25",
+    "src/dev/DevMobileRecoveryFab.tsx:87"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-media-player-rate",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/media/useMediaPlayback.ts:62",
+    "src/features/learning-hub/apps/views/media/useMediaPlayback.ts:75"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-media-player-volume",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/media/useMediaPlayback.ts:36",
+    "src/features/learning-hub/apps/views/media/useMediaPlayback.ts:54"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-theme-custom-color",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useTheme.ts",
+    "quick-assistant/QuickAssistantWindow.tsx"
+   ],
+   "sites": [
+    "src/hooks/useTheme.ts:236 (no try)",
+    "src/hooks/useTheme.ts:459",
+    "src/hooks/useTheme.ts:460",
+    "src/hooks/useTheme.ts:563",
+    "src/quick-assistant/QuickAssistantWindow.tsx:131"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-theme-mode",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/shared",
+    "demo/app",
+    "demo/main.tsx",
+    "hooks/useSystemSettings.ts",
+    "hooks/useTheme.ts",
+    "quick-assistant/QuickAssistantWindow.tsx",
+    "utils/chatV2DomainEventBridge.ts"
+   ],
+   "sites": [
+    "src/components/shared/UnifiedCodeEditor.tsx:206",
+    "src/demo/app/main.tsx:66",
+    "src/demo/main.tsx:47 (module-level) (no try)",
+    "src/hooks/useSystemSettings.ts:105",
+    "src/hooks/useTheme.ts:205",
+    "src/hooks/useTheme.ts:206",
+    "src/hooks/useTheme.ts:226 (no try)",
+    "src/hooks/useTheme.ts:540",
+    "src/quick-assistant/QuickAssistantWindow.tsx:122",
+    "src/utils/chatV2DomainEventBridge.ts:52"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-theme-palette",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useTheme.ts",
+    "quick-assistant/QuickAssistantWindow.tsx",
+    "utils/chatV2DomainEventBridge.ts"
+   ],
+   "sites": [
+    "src/hooks/useTheme.ts:210",
+    "src/hooks/useTheme.ts:211",
+    "src/hooks/useTheme.ts:228 (no try)",
+    "src/hooks/useTheme.ts:551",
+    "src/hooks/useTheme.ts:564",
+    "src/quick-assistant/QuickAssistantWindow.tsx:126",
+    "src/utils/chatV2DomainEventBridge.ts:55"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "dstu-unresolved-conflicts-v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "stores/syncStatusStore.ts"
+   ],
+   "sites": [
+    "src/stores/syncStatusStore.ts:28",
+    "src/stores/syncStatusStore.ts:42",
+    "src/stores/syncStatusStore.ts:44"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "epub-reader:*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/EpubPreview.tsx:108 (no try)",
+    "src/features/learning-hub/apps/views/EpubPreview.tsx:336",
+    "src/features/learning-hub/apps/views/EpubPreview.tsx:358"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "essay_draft_*",
+   "keyKind": "pattern",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:814"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "essay_draft_new",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "components/EssayGradingWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/EssayGradingWorkbench.tsx:808",
+    "src/components/EssayGradingWorkbench.tsx:815"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "high_quality_templates_imported_v2",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "utils/forceImportTemplates.ts"
+   ],
+   "sites": [
+    "src/utils/forceImportTemplates.ts:87",
+    "src/utils/forceImportTemplates.ts:141 (no try)",
+    "src/utils/forceImportTemplates.ts:149 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "i18nextLng",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/plugin-workshop",
+    "quick-assistant/QuickAssistantWindow.tsx"
+   ],
+   "sites": [
+    "src/features/plugin-workshop/session.ts:29",
+    "src/quick-assistant/QuickAssistantWindow.tsx:135"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "imageViewer.blurEnabled",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/ImageViewer.tsx"
+   ],
+   "sites": [
+    "src/components/ImageViewer.tsx:44",
+    "src/components/ImageViewer.tsx:185"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "INTERACTION_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/ChatInteractionTestPlugin.tsx:106",
+    "src/debug-panel/plugins/ChatInteractionTestPlugin.tsx:113"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "learning-daily-digest-date-v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/todo"
+   ],
+   "sites": [
+    "src/features/todo/reminderScheduler.ts:276",
+    "src/features/todo/reminderScheduler.ts:298"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "learning-hub-tabs-v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/useLearningHubPageController.tsx:186",
+    "src/features/learning-hub/useLearningHubPageController.tsx:231"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "learningHub.examsView",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/mistakeBook/mistakeBookNavigation.ts:44",
+    "src/features/learning-hub/mistakeBook/mistakeBookNavigation.ts:56",
+    "src/features/learning-hub/mistakeBook/mistakeBookNavigation.ts:61"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "learningHub.notesLearningView",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub",
+    "features/learning-today"
+   ],
+   "sites": [
+    "src/features/learning-hub/components/finder/NotesLearningViewTabs.tsx:22",
+    "src/features/learning-hub/components/finder/NotesLearningViewTabs.tsx:28",
+    "src/features/learning-today/todayLearning.ts:62"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "learningToday.starterDismissed",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-today"
+   ],
+   "sites": [
+    "src/features/learning-today/TodayReviewHint.tsx:25",
+    "src/features/learning-today/TodayReviewHint.tsx:40"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mcp.performance.cache_max_size",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:2096"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mcp.performance.cache_ttl_ms",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:2048"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mcp.performance.rate_limit_per_second",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:2095"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mcp.performance.timeout_ms",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:2094"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mcp.tools.cache_ttl_ms",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:2048"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mcp.tools.list",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "mcp/mcpService.ts"
+   ],
+   "sites": [
+    "src/mcp/mcpService.ts:2015"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "media-study.backgroundPlayback",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/media/MediaStudyView.tsx:132",
+    "src/features/learning-hub/apps/views/media/MediaStudyView.tsx:140"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "media-study.pauseAtCheckpoints",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/media/MediaStudyView.tsx:148",
+    "src/features/learning-hub/apps/views/media/MediaStudyView.tsx:156"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "media-study.transcriptTextSize",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/media/TranscriptPanel.tsx:183",
+    "src/features/learning-hub/apps/views/media/TranscriptPanel.tsx:481"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "media.bilibili.preferredQn",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/media/bilibiliAccount.ts:215",
+    "src/features/learning-hub/apps/views/media/bilibiliAccount.ts:225"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mediaStudio.library.collapsedGroups",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/media-studio"
+   ],
+   "sites": [
+    "src/features/media-studio/components/MediaLibraryPage.tsx:116"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mediaStudio.library.view",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/media-studio"
+   ],
+   "sites": [
+    "src/features/media-studio/components/MediaLibraryPage.tsx:108"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "mindmap-recite-stats:*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/exam-sprint",
+    "features/mindmap"
+   ],
+   "sites": [
+    "src/components/exam-sprint/sprintBridge.ts:245",
+    "src/components/exam-sprint/sprintBridge.ts:263",
+    "src/features/mindmap/utils/reciteStats.ts:73",
+    "src/features/mindmap/utils/reciteStats.ts:84"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "MV_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/MultiVariantTestPlugin.tsx:94",
+    "src/debug-panel/plugins/MultiVariantTestPlugin.tsx:95"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "notes-backlinks-panel:active-tab",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/notes/NotesBacklinksPanel.tsx:160",
+    "src/features/workbench/apps/notes/NotesBacklinksPanel.tsx:188"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "notes-backlinks-panel:more-context",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/notes/NotesBacklinksPanel.tsx:419",
+    "src/features/workbench/apps/notes/NotesBacklinksPanel.tsx:427"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "notes-backlinks-panel:section-collapse",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/notes/NotesBacklinksPanel.tsx:395",
+    "src/features/workbench/apps/notes/NotesBacklinksPanel.tsx:411"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "notes-local-graph:depth",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/notes/graph/NotesGraphTab.tsx:46",
+    "src/features/workbench/apps/notes/graph/NotesGraphTab.tsx:54"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "onboarding_completed_flows",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/onboarding"
+   ],
+   "sites": [
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:45",
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:60"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "onboarding_skipped",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "components/onboarding"
+   ],
+   "sites": [
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:99 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "onboarding_starter_cue_dismissed",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/onboarding",
+    "features/chat"
+   ],
+   "sites": [
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:197",
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:438",
+    "src/features/chat/components/ChatContainer.tsx:307",
+    "src/features/chat/components/ChatContainer.tsx:319",
+    "src/features/chat/components/ChatContainer.tsx:336"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "onboarding_starter_focus",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/onboarding",
+    "features/chat"
+   ],
+   "sites": [
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:160",
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:161",
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:196",
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:278",
+    "src/components/onboarding/WelcomeOnboardingDialog.tsx:437",
+    "src/features/chat/components/ChatContainer.tsx:306",
+    "src/features/chat/components/ChatContainer.tsx:318"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "pdf-settings",
+   "keyKind": "literal",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/pdf"
+   ],
+   "sites": [
+    "src/features/pdf/stores/pdfSettingsStore.ts:266"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "pdf:darkReading",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/pdf"
+   ],
+   "sites": [
+    "src/features/pdf/components/EnhancedPdfViewer.tsx:732",
+    "src/features/pdf/components/EnhancedPdfViewer.tsx:1439"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "PIPELINE_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/AttachmentPipelineTestPlugin.tsx:87",
+    "src/debug-panel/plugins/AttachmentPipelineTestPlugin.tsx:94"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "preview-prefs-*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-hub"
+   ],
+   "sites": [
+    "src/features/learning-hub/apps/views/previewUtils.ts:195",
+    "src/features/learning-hub/apps/views/previewUtils.ts:251"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "qbank:dailyTarget:*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/practice"
+   ],
+   "sites": [
+    "src/components/practice/DailyPracticeMode.tsx:76",
+    "src/components/practice/DailyPracticeMode.tsx:87"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "qbank:lastQuestion:*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "hooks/useQuestionBankSession.ts"
+   ],
+   "sites": [
+    "src/hooks/useQuestionBankSession.ts:207",
+    "src/hooks/useQuestionBankSession.ts:217",
+    "src/hooks/useQuestionBankSession.ts:219"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "qbank.listView.viewType",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/QuestionBankListView.tsx"
+   ],
+   "sites": [
+    "src/components/QuestionBankListView.tsx:319",
+    "src/components/QuestionBankListView.tsx:1291"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "qbank.tagNav.viewMode",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/TagNavigationView.tsx"
+   ],
+   "sites": [
+    "src/components/TagNavigationView.tsx:80",
+    "src/components/TagNavigationView.tsx:444"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "siliconflow_api_key",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem"
+   ],
+   "owners": [
+    "features/settings"
+   ],
+   "sites": [
+    "src/features/settings/components/SiliconFlowSection.tsx:282",
+    "src/features/settings/components/SiliconFlowSection.tsx:316",
+    "src/features/settings/components/SiliconFlowSection.tsx:320"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "skills.bundles.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/skillBundles.ts:28",
+    "src/features/chat/skills/skillBundles.ts:46"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "skills.tap.recent_sources",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/skills-management"
+   ],
+   "sites": [
+    "src/components/skills-management/SkillTapBrowser.tsx:71",
+    "src/components/skills-management/SkillTapBrowser.tsx:82"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "skills.usage.stats.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/skills/skillUsageStats.ts:60",
+    "src/features/chat/skills/skillUsageStats.ts:70"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "system-notification-policy",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "utils/systemNotification.ts"
+   ],
+   "sites": [
+    "src/utils/systemNotification.ts:39",
+    "src/utils/systemNotification.ts:54",
+    "src/utils/systemNotification.ts:81",
+    "src/utils/systemNotification.ts:89"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "template_debug_*_*",
+   "keyKind": "pattern",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "components/SharedPreview.tsx"
+   ],
+   "sites": [
+    "src/components/SharedPreview.tsx:522 (no try)"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "template-management:view-mode",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/template-management"
+   ],
+   "sites": [
+    "src/features/template-management/lib/templateLibrary.ts:104",
+    "src/features/template-management/lib/templateLibrary.ts:113"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "todo-daily-digest-date-v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/todo"
+   ],
+   "sites": [
+    "src/features/todo/reminderScheduler.ts:239",
+    "src/features/todo/reminderScheduler.ts:252",
+    "src/features/todo/reminderScheduler.ts:262"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "todo-reminders-fired-v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/todo"
+   ],
+   "sites": [
+    "src/features/todo/reminderScheduler.ts:73",
+    "src/features/todo/reminderScheduler.ts:104"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "todo-sidebar-collapsed-sections",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/todo"
+   ],
+   "sites": [
+    "src/features/todo/components/TodoSidebar.tsx:182",
+    "src/features/todo/components/TodoSidebar.tsx:625",
+    "src/features/todo/components/TodoSidebar.tsx:637"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "todo-sort-by",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/todo"
+   ],
+   "sites": [
+    "src/features/todo/stores/useTodoStore.ts:325",
+    "src/features/todo/stores/useTodoStore.ts:1674"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "todo-window-sidebar-width",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/system/TodoAppWindow.tsx:49",
+    "src/features/workbench/apps/system/TodoAppWindow.tsx:59"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "todo.pendingSmartView",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/learning-today",
+    "features/todo"
+   ],
+   "sites": [
+    "src/features/learning-today/openTodayReview.ts:51",
+    "src/features/todo/components/TodoContentView.tsx:135",
+    "src/features/todo/components/TodoContentView.tsx:137",
+    "src/features/todo/components/TodoContentView.tsx:153"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "todo.swipeHintShown",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/todo"
+   ],
+   "sites": [
+    "src/features/todo/components/main/TodoItemRow.tsx:130",
+    "src/features/todo/components/main/TodoItemRow.tsx:131"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "translation.promptTemplates.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/translation"
+   ],
+   "sites": [
+    "src/components/translation/PromptPanel.tsx:91",
+    "src/components/translation/PromptPanel.tsx:101",
+    "src/components/translation/PromptPanel.tsx:123",
+    "src/components/translation/PromptPanel.tsx:124"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "translation.recentLanguages.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/translation"
+   ],
+   "sites": [
+    "src/components/translation/LanguageSelect.tsx:76",
+    "src/components/translation/LanguageSelect.tsx:87"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "translation.workbench.layout",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/translation"
+   ],
+   "sites": [
+    "src/components/translation/TranslationMain.tsx:89",
+    "src/components/translation/TranslationMain.tsx:174"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "translation.workbench.prefs",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/TranslateWorkbench.tsx"
+   ],
+   "sites": [
+    "src/components/TranslateWorkbench.tsx:351",
+    "src/components/TranslateWorkbench.tsx:368"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "workbench.agentControl.discoverySeen.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/AgentControlCenter.tsx:113",
+    "src/features/workbench/components/AgentControlCenter.tsx:121"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "workbench.desktopWidgets.collapsed",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/desktopWidgetCollapse.ts:19",
+    "src/features/workbench/components/desktopWidgetCollapse.ts:44"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "workbench.dock.magnification.v2",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/core/dockMagnificationStore.ts:41",
+    "src/features/workbench/core/dockMagnificationStore.ts:60",
+    "src/features/workbench/core/dockMagnificationStore.ts:185"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "workbench.hud.collapsed",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/WorkbenchDevPanel.tsx:574",
+    "src/features/workbench/components/WorkbenchDevPanel.tsx:812"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "workbench.hud.offset",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/WorkbenchDevPanel.tsx:650",
+    "src/features/workbench/components/WorkbenchDevPanel.tsx:768"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "workbench.notesWorkspace.state.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/apps/notes/workspaceTreeModel.ts:345",
+    "src/features/workbench/apps/notes/workspaceTreeModel.ts:385"
+   ]
+  },
+  {
+   "area": "localStorage",
+   "key": "WORKSPACE_ORCH_TEST_CONFIG",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "debug-panel/plugins"
+   ],
+   "sites": [
+    "src/debug-panel/plugins/WorkspaceOrchestrationTestPlugin.tsx:70",
+    "src/debug-panel/plugins/WorkspaceOrchestrationTestPlugin.tsx:79"
+   ]
+  },
+  {
+   "area": "sessionStorage",
+   "key": "__WB_DIAGNOSTICS__",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/core/workbenchDiagnosticsGate.ts:24",
+    "src/features/workbench/core/workbenchDiagnosticsGate.ts:33"
+   ]
+  },
+  {
+   "area": "sessionStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "components/QuestionBankListView.tsx"
+   ],
+   "sites": [
+    "src/components/QuestionBankListView.tsx:223"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "sessionStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "getItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/components/input-bar/composerDraftStorage.ts:17"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "sessionStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "setItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/components/input-bar/composerDraftStorage.ts:28"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "sessionStorage",
+   "key": null,
+   "keyKind": "unresolved",
+   "ops": [
+    "removeItem"
+   ],
+   "owners": [
+    "features/chat"
+   ],
+   "sites": [
+    "src/features/chat/components/input-bar/composerDraftStorage.ts:30"
+   ],
+   "expr": "key"
+  },
+  {
+   "area": "sessionStorage",
+   "key": "deep-student.debug-recovery-scenario",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/data-recovery"
+   ],
+   "sites": [
+    "src/features/data-recovery/debugRecoveryScenarios.ts:14",
+    "src/features/data-recovery/debugRecoveryScenarios.ts:23",
+    "src/features/data-recovery/debugRecoveryScenarios.ts:36"
+   ]
+  },
+  {
+   "area": "sessionStorage",
+   "key": "deepstudent.flashcards.libraryViewState.v1",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/flashcards"
+   ],
+   "sites": [
+    "src/features/flashcards/library/libraryViewState.ts:114",
+    "src/features/flashcards/library/libraryViewState.ts:126",
+    "src/features/flashcards/library/libraryViewState.ts:128"
+   ]
+  },
+  {
+   "area": "sessionStorage",
+   "key": "deepstudent.qbank.listViewState.v1:*",
+   "keyKind": "pattern",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "components/QuestionBankListView.tsx"
+   ],
+   "sites": [
+    "src/components/QuestionBankListView.tsx:168",
+    "src/components/QuestionBankListView.tsx:192",
+    "src/components/QuestionBankListView.tsx:207"
+   ]
+  },
+  {
+   "area": "sessionStorage",
+   "key": "ds.workbench.activeSession",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench",
+    "utils/uiLayoutReset.ts"
+   ],
+   "sites": [
+    "src/features/workbench/components/Dock.tsx:160",
+    "src/features/workbench/components/WorkbenchDesktop.tsx:586",
+    "src/features/workbench/components/WorkbenchDesktop.tsx:762",
+    "src/features/workbench/components/WorkbenchDesktop.tsx:763",
+    "src/utils/uiLayoutReset.ts:166"
+   ]
+  },
+  {
+   "area": "sessionStorage",
+   "key": "ds.workbench.hydrating",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/WorkbenchDesktop.tsx:594",
+    "src/features/workbench/components/WorkbenchDesktop.tsx:596",
+    "src/features/workbench/components/WorkbenchDesktop.tsx:624",
+    "src/features/workbench/components/WorkbenchDesktop.tsx:627"
+   ]
+  },
+  {
+   "area": "sessionStorage",
+   "key": "wb.dock.compactCollapsed",
+   "keyKind": "literal",
+   "ops": [
+    "getItem",
+    "removeItem",
+    "setItem"
+   ],
+   "owners": [
+    "features/workbench"
+   ],
+   "sites": [
+    "src/features/workbench/components/Dock.tsx:159",
+    "src/features/workbench/components/Dock.tsx:171",
+    "src/features/workbench/components/Dock.tsx:173"
+   ]
+  }
+ ],
+ "zustandPersist": [
+  {
+   "file": "src/features/chat/hooks/useSidebarFilterPrefs.ts",
+   "line": 30,
+   "key": "chat-v2-sidebar-filter-prefs",
+   "storage": "default(localStorage)",
+   "version": "1",
+   "test": false
+  },
+  {
+   "file": "src/features/learning-hub/stores/desktopStore.ts",
+   "line": 407,
+   "key": "learning-hub-desktop",
+   "storage": "default(localStorage)",
+   "version": "DESKTOP_STORE_VERSION",
+   "test": false
+  },
+  {
+   "file": "src/features/learning-hub/stores/finderStore.ts",
+   "line": 531,
+   "key": "finderPersistKey(bucketId)",
+   "storage": "default(localStorage)",
+   "version": null,
+   "test": false
+  },
+  {
+   "file": "src/features/learning-hub/stores/recentStore.ts",
+   "line": 74,
+   "key": "learning-hub-recent",
+   "storage": "default(localStorage)",
+   "version": null,
+   "test": false
+  },
+  {
+   "file": "src/features/pdf/stores/pdfSettingsStore.ts",
+   "line": 163,
+   "key": "pdf-settings",
+   "storage": "default(localStorage)",
+   "version": "3",
+   "test": false
+  },
+  {
+   "file": "src/features/pomodoro/stores/usePomodoroStore.ts",
+   "line": 387,
+   "key": "pomodoro-storage",
+   "storage": "default(localStorage)",
+   "version": null,
+   "test": false
+  },
+  {
+   "file": "src/stores/syncStatusStore.ts",
+   "line": 700,
+   "key": "dstu-auto-sync",
+   "storage": "createAutoSyncPersistStorage()",
+   "version": "2",
+   "test": false
+  },
+  {
+   "file": "src/stores/uiStore.ts",
+   "line": 42,
+   "key": "dstu-ui-store",
+   "storage": "default(localStorage)",
+   "version": "1",
+   "test": false
+  }
+ ],
+ "indexedDb": [
+  {
+   "file": "src/command-palette/modules/dev.commands.ts",
+   "line": 117,
+   "op": "databases",
+   "test": false
+  },
+  {
+   "file": "src/command-palette/modules/dev.commands.ts",
+   "line": 120,
+   "op": "deleteDatabase",
+   "test": false
+  }
+ ],
+ "enumerations": [
+  {
+   "file": "src/command-palette/modules/dev.commands.ts",
+   "line": 116,
+   "area": "localStorage",
+   "op": "clear",
+   "test": false
+  },
+  {
+   "file": "src/components/QuestionBankListView.tsx",
+   "line": 217,
+   "area": "sessionStorage",
+   "op": "key",
+   "test": false
+  },
+  {
+   "file": "src/components/__tests__/TopLevelFallback.test.tsx",
+   "line": 17,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/__tests__/TopLevelFallback.test.tsx",
+   "line": 18,
+   "area": "sessionStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/essay-grading/__tests__/EssaySettingsEscAndStaleBanner.test.tsx",
+   "line": 173,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/essay-grading/__tests__/s302RubricAndScore.test.tsx",
+   "line": 79,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/exam-sprint/__tests__/UnifiedDailySprintPlayer.resilience.test.tsx",
+   "line": 167,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/exam-sprint/__tests__/UnifiedDailySprintPlayer.test.tsx",
+   "line": 182,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/onboarding/__tests__/WelcomeOnboardingDialog.learnerCopy.test.tsx",
+   "line": 16,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/onboarding/__tests__/WelcomeOnboardingDialog.mobileLayout.test.tsx",
+   "line": 18,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/onboarding/__tests__/WelcomeOnboardingDialog.preconfigured.test.tsx",
+   "line": 20,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/onboarding/__tests__/WelcomeOnboardingDialog.starterAndConsent.test.tsx",
+   "line": 35,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/previews/__tests__/InteractiveHtmlCanvas.test.tsx",
+   "line": 33,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/previews/__tests__/InteractiveHtmlCanvas.test.tsx",
+   "line": 449,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/components/previews/__tests__/pinnedArtifactContextBridge.test.ts",
+   "line": 30,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/debug-panel/__tests__/debugPanelHostFrame.evidence.test.tsx",
+   "line": 61,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/debug-panel/__tests__/debugPanelHostFrame.evidence.test.tsx",
+   "line": 76,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/debug-panel/__tests__/debugPanelHostFrame.evidence.test.tsx",
+   "line": 142,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/debug-panel/__tests__/debugPanelInventory.test.tsx",
+   "line": 181,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/debug-panel/__tests__/debugPanelInventory.test.tsx",
+   "line": 188,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/debug-panel/__tests__/debugPanelInventory.test.tsx",
+   "line": 234,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/debug-panel/__tests__/debugPanelProduction.test.tsx",
+   "line": 51,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/essay-grading/__tests__/InlineSettingsPanel.gradeLevel.test.tsx",
+   "line": 149,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/hooks/__tests__/useSidebarFilterPrefs.test.ts",
+   "line": 67,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/pages/__tests__/ensureActiveChatSession.test.ts",
+   "line": 36,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/pages/__tests__/ensureActiveChatSession.test.ts",
+   "line": 48,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/pages/__tests__/useSessionLifecycle.autoResume.test.tsx",
+   "line": 77,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/pages/__tests__/useSessionLifecycle.autoResume.test.tsx",
+   "line": 82,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/pages/__tests__/useSessionLifecycle.autoResume.test.tsx",
+   "line": 241,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/pages/__tests__/useSessionLifecycle.autoResume.test.tsx",
+   "line": 253,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/skills/__tests__/installTrustChain.test.ts",
+   "line": 34,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/skills/__tests__/skillLifecycleBridge.test.ts",
+   "line": 90,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/skills/__tests__/skillSettingsMirror.test.ts",
+   "line": 21,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/chat/skills/__tests__/skillTrustStorage.test.ts",
+   "line": 31,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/flashcards/library/__tests__/listViewReturnMemory.test.tsx",
+   "line": 272,
+   "area": "sessionStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/flashcards/library/__tests__/listViewReturnMemory.test.tsx",
+   "line": 339,
+   "area": "sessionStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/learning-hub/__tests__/tabsPersistenceWriteThrough.test.ts",
+   "line": 98,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/learning-hub/apps/views/media/__tests__/bilibiliQuality.test.tsx",
+   "line": 150,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/learning-hub/components/finder/__tests__/NotesLearningViewTabs.test.tsx",
+   "line": 11,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/learning-today/__tests__/todayLearning.test.ts",
+   "line": 52,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/media-studio/__tests__/MediaLibrarySelection.test.tsx",
+   "line": 102,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/mindmap/components/mindmap/__tests__/CanvasShortcutHintPill.test.tsx",
+   "line": 19,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/mindmap/interop/__tests__/mindmapCardProjection.test.ts",
+   "line": 34,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/mindmap/utils/__tests__/mindmapPreferences.test.ts",
+   "line": 13,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/notes/components/__tests__/CreateLearningNoteDialog.test.tsx",
+   "line": 11,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/notes/components/__tests__/NotesTemplatePanel.test.tsx",
+   "line": 25,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/plugin-manager/__tests__/workshopStorageAndExpand.test.tsx",
+   "line": 15,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/plugin-manager/__tests__/workshopStorageAndExpand.test.tsx",
+   "line": 19,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/plugin-workshop/__tests__/desktopWidgetsSlot.test.tsx",
+   "line": 79,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/plugin-workshop/__tests__/desktopWidgetsSlot.test.tsx",
+   "line": 89,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/sandbox/components/__tests__/SandboxWorkbenchSurface.starter.test.tsx",
+   "line": 40,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/sandbox/components/__tests__/SandboxWorkbenchSurface.versions.test.tsx",
+   "line": 44,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/CloudStorageSection.allowInsecure.test.tsx",
+   "line": 91,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/CloudStorageSection.cloudUi.test.tsx",
+   "line": 135,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/CloudStorageSection.draft-test.test.tsx",
+   "line": 162,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/Stage5CloudAndPairingUi.test.tsx",
+   "line": 110,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/Stage5R2CRegressions.test.tsx",
+   "line": 149,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/Stage5R3ERegressions.test.tsx",
+   "line": 181,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/Stage5R3W10Defects.test.tsx",
+   "line": 306,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/SuperAgentSettingsSection.test.tsx",
+   "line": 29,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/W3B1PairingAndLanS3.test.tsx",
+   "line": 140,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/apiKeyClearConfirmation.test.tsx",
+   "line": 53,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/__tests__/b15-cloud-latency.test.tsx",
+   "line": 56,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/settings/components/data-governance/__tests__/s5-r6-ui-regressions.test.tsx",
+   "line": 73,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/study-space/__tests__/GroupEditorAndSidebar.test.tsx",
+   "line": 237,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/study-space/__tests__/studySpaceStore.test.ts",
+   "line": 62,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/study-space/__tests__/useSpaceAutoScope.test.ts",
+   "line": 108,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/todo/__tests__/learningDigest.test.ts",
+   "line": 18,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/todo/__tests__/learningDigest.test.ts",
+   "line": 36,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/todo/__tests__/reminderTargets.test.ts",
+   "line": 47,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/todo/__tests__/reminderTargets.test.ts",
+   "line": 84,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/todo/components/__tests__/TodoContentView.todayEntry.test.tsx",
+   "line": 70,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/apps/notes/__tests__/NotesBacklinksPanel.test.tsx",
+   "line": 140,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/apps/notes/__tests__/NotesGraphTab.test.tsx",
+   "line": 80,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/apps/notes/__tests__/NotesLearningViews.host.test.tsx",
+   "line": 52,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/apps/notes/__tests__/NotesWorkspaceApp.test.tsx",
+   "line": 193,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/apps/notes/__tests__/workspaceTreeModel.test.ts",
+   "line": 62,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/components/__tests__/WallpaperManagerDialog.test.tsx",
+   "line": 74,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/components/__tests__/desktopNameStore.test.ts",
+   "line": 27,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/components/__tests__/desktopNameStore.test.ts",
+   "line": 33,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/core/__tests__/dualReaderPresets.test.ts",
+   "line": 35,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/core/__tests__/snapshot.test.ts",
+   "line": 30,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/core/__tests__/spaceSnapshots.test.ts",
+   "line": 65,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/core/__tests__/stagePresets.test.ts",
+   "line": 30,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/features/workbench/search/__tests__/globalSearchDeepJump.test.tsx",
+   "line": 114,
+   "area": "sessionStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/hooks/__tests__/useAppUpdater.i18n.test.ts",
+   "line": 53,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/hooks/__tests__/useTheme.storageSync.test.tsx",
+   "line": 13,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/hooks/__tests__/useTheme.storageSync.test.tsx",
+   "line": 24,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/mcp/__tests__/safeModeBootstrap.test.ts",
+   "line": 32,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/mcp/mcpService.ts",
+   "line": 1214,
+   "area": "localStorage",
+   "op": "key",
+   "test": false
+  },
+  {
+   "file": "src/shared/selection/__tests__/mobileSelectionAndLandscape.test.tsx",
+   "line": 163,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/stores/__tests__/autoSyncStore.bootstrap.idempotent.test.ts",
+   "line": 59,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/stores/__tests__/autoSyncStore.bootstrap.test.ts",
+   "line": 66,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/stores/__tests__/startupHydration.perf.test.ts",
+   "line": 94,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/translation/__tests__/TranslateWorkbench.stage3.test.tsx",
+   "line": 106,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/official/debug/__tests__/debugPanels.test.tsx",
+   "line": 49,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/official/menu/__tests__/notesTreeMenu.test.tsx",
+   "line": 76,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/official/menu/__tests__/workbenchContextMenus.golden.test.tsx",
+   "line": 123,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/official/menu/__tests__/workbenchContextMenus.golden.test.tsx",
+   "line": 447,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/official/menu/__tests__/workbenchContextMenus.golden.test.tsx",
+   "line": 461,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/official/shell/__tests__/workbenchPrewarm.test.ts",
+   "line": 18,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/official/shell/__tests__/workbenchPrewarm.test.ts",
+   "line": 24,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/dashboard.golden.test.tsx",
+   "line": 207,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/debugPanels.golden.test.tsx",
+   "line": 111,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/debugPanels.golden.test.tsx",
+   "line": 117,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/debugPanels.golden.test.tsx",
+   "line": 148,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/finderMenu.golden.test.tsx",
+   "line": 91,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/notesTreeMenu.golden.test.tsx",
+   "line": 185,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/notesTreeMenu.golden.test.tsx",
+   "line": 221,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/ui-plugins/testing/__tests__/evidence/workbenchMenus.golden.test.tsx",
+   "line": 70,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/utils/__tests__/settingsApi.test.ts",
+   "line": 16,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/utils/__tests__/systemNotificationTarget.test.ts",
+   "line": 25,
+   "area": "localStorage",
+   "op": "clear",
+   "test": true
+  },
+  {
+   "file": "src/utils/systemApi.ts",
+   "line": 142,
+   "area": "localStorage",
+   "op": "key",
+   "test": false
+  }
+ ]
+}

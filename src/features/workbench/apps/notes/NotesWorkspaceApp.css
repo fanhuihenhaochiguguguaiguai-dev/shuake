@@ -1,0 +1,1784 @@
+.notes-workspace {
+  --notes-statusbar-height: 0px;
+
+  position: absolute;
+  inset: 0;
+  display: block;
+  container-type: inline-size;
+  container-name: notes-workspace;
+  /* 结构容器用 clip：禁止 WebKit reveal-selection 把整个工作区滚位移 */
+  overflow: clip;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  font: 13px/1.4 var(--font-family);
+  letter-spacing: 0;
+}
+
+/*
+ * ANTI-REGRESSION：壳层拖/缩时 useDragRenderPause 挂上 data-wb-render-paused。
+ * 只命中宿主与已知的循环/入场动画节点，禁止 `host *` 通配
+ * （platformPerformanceConfig.test 锁定；全子树样式匹配会在起拖时卡一下）。
+ */
+.notes-workspace[data-wb-render-paused] {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* animation-play-state 不下沉到后代：逐个点名本文件内的动画节点 */
+.notes-workspace[data-wb-render-paused] .notes-tree-loading i,
+.notes-workspace[data-wb-render-paused] .notes-tab-state,
+.notes-workspace[data-wb-render-paused] .notes-document-host,
+.notes-workspace[data-wb-render-paused] .notes-mindmap-loading i {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* 拖/缩：根旗即可停宿主动画，不依赖延后的 per-host attr */
+:root[data-wb-dragging] .notes-workspace,
+:root[data-wb-settling] .notes-workspace {
+  animation-play-state: paused;
+}
+
+.notes-workspace[data-focus-mode="true"] [data-notes-explorer],
+.notes-workspace[data-focus-mode="true"] .notes-backlinks-panel,
+.notes-workspace[data-focus-mode="true"] .notes-statusbar,
+.notes-workspace[data-focus-mode="true"] .wb-sys-aside,
+.notes-workspace[data-focus-mode="true"] .wb-sys-drawer-handle {
+  display: none !important;
+}
+
+.notes-workspace[data-focus-mode="true"] .wb-sys-split,
+.notes-workspace[data-focus-mode="true"] .notes-main-content {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* 组件级专注模式规则（header 隐藏 / .notes-focus-exit 定位与触屏命中区）
+   已迁至 features/notes/styles/notes-editor-chrome.css——该文件随
+   NotesCrepeEditor 全路径加载；留在这里会导致 Learning Hub 路径
+   （本文件未加载）下专注模式头部不隐藏、退出按钮失去 absolute 定位。 */
+
+.notes-icon-button {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--notes-radius-control);
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition),
+    border-color var(--notes-hover-transition),
+    opacity var(--notes-hover-transition),
+    transform var(--notes-hover-transition);
+}
+
+.notes-icon-button:hover,
+.notes-icon-button[data-active='true'] {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+}
+
+.notes-icon-button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.notes-icon-button:focus-visible {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-explorer {
+  position: relative;
+  z-index: 4;
+  min-height: 0;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: clip;
+  background: transparent;
+}
+
+.notes-explorer header {
+  height: 34px;
+  padding: 0 8px 0 12px;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: hsl(var(--muted-foreground));
+  container-type: inline-size;
+}
+
+/* 标题在按钮组挤压下截断而非撑破一行 */
+.notes-explorer header > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-explorer header > div {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+}
+
+.notes-explorer header .notes-icon-button {
+  width: 25px;
+  height: 25px;
+}
+
+.notes-explorer header .notes-explorer-create-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  padding: 0 7px;
+  margin-left: 2px;
+  border-radius: var(--notes-radius-row, 6px);
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.notes-explorer header .notes-icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ============================================================
+ * 探索器新建与更多菜单
+ * ============================================================ */
+
+.notes-explorer-overflow {
+  position: relative;
+  display: inline-flex;
+}
+
+.notes-explorer-overflow-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  min-width: 168px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-popup, 12px);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--notes-popover-shadow, 0 8px 24px hsl(var(--shadow-base) / 14%));
+  transform-origin: top right;
+  animation:
+    notes-surface-enter var(--notes-popup-enter-duration, 150ms)
+    var(--notes-popup-enter-easing, var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1)));
+}
+
+.notes-explorer-overflow-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--notes-radius-row, 6px);
+  font-size: 12px;
+  text-align: left;
+  color: hsl(var(--foreground));
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition);
+}
+
+.notes-explorer-overflow-menu > button:hover,
+.notes-explorer-overflow-menu > button:focus-visible {
+  background: hsl(var(--accent));
+  outline: none;
+}
+
+.notes-explorer-overflow-menu > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.notes-explorer-overflow-menu > button[aria-checked='true'] {
+  color: hsl(var(--primary));
+}
+
+.notes-explorer-overflow-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  color: hsl(var(--muted-foreground));
+}
+
+.notes-explorer-overflow-menu > button[aria-checked='true'] .notes-explorer-overflow-icon {
+  color: hsl(var(--primary));
+}
+
+/* 实际分配 44px 命中区，不用负 margin 让相邻目标互相覆盖。 */
+@media (pointer: coarse) {
+  .notes-explorer header {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+  }
+  .notes-explorer header .notes-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .notes-explorer header .notes-explorer-create-trigger { width: auto; }
+  .notes-explorer-overflow-menu > button { min-height: 44px; }
+}
+
+.notes-search {
+  height: 30px;
+  margin: 0 8px 6px;
+  padding: 0 7px;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid color-mix(in hsl, hsl(var(--border)) 60%, transparent 40%);
+  border-radius: var(--notes-radius-control);
+  /* 玻璃面搜索框：低透明墨色 inset，不用实色灰底 */
+  background: color-mix(in hsl, hsl(var(--foreground)) 5%, transparent 95%);
+  transition: border-color var(--notes-hover-transition), box-shadow var(--notes-hover-transition);
+}
+
+.notes-search:focus-within {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 1px hsl(var(--ring));
+}
+
+.notes-search input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+.notes-search .notes-icon-button {
+  width: 20px;
+  height: 20px;
+}
+
+.notes-search-tag-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 4px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: var(--notes-radius-control);
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition);
+}
+
+.notes-search-tag-btn:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.notes-search-tag-btn[data-active='true'] {
+  background: hsl(var(--primary) / 12%);
+  color: hsl(var(--primary));
+}
+
+.notes-search-tag-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-search-tag-count {
+  line-height: 1;
+}
+
+/* 触屏：20px 目标过小，扩到 44px，负 margin 抵消占位；搜索栏本身也升到 ≥44px 触控高度
+   （min-height 优先于桌面 height: 30px，桌面密度不受影响） */
+@media (pointer: coarse) {
+  .notes-search {
+    min-height: 44px;
+  }
+
+  /* font: inherit 继承工作区 13px，低于 iOS Safari 16px 阈值会触发聚焦自动缩放 */
+  .notes-search input {
+    font-size: 16px;
+  }
+
+  .notes-search .notes-icon-button {
+    width: 44px;
+    height: 44px;
+    margin: -12px;
+  }
+
+  .notes-search-tag-btn {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -11px -7px -11px 0;
+  }
+}
+
+.notes-explorer-tag-filter {
+  margin: 0 8px 6px;
+  flex: 0 0 auto;
+  max-height: 88px;
+  min-height: 0;
+}
+
+.notes-explorer .nfs-favorites {
+  flex: 0 0 auto;
+  border-bottom: 1px solid hsl(var(--border) / 70%);
+}
+
+.notes-tree-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.notes-tree-root {
+  width: calc(100% - 12px);
+  height: 24px;
+  margin: 2px 6px;
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--notes-radius-control);
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  cursor: default;
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition), opacity var(--notes-hover-transition);
+}
+
+.notes-tree-root:hover,
+.notes-tree-root[data-selected='true'],
+.notes-tree-root[data-drop-target='true'] {
+  color: hsl(var(--foreground));
+  background: hsl(var(--primary) / 14%);
+}
+
+.notes-tree-root:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.notes-tree {
+  flex: 1;
+  padding: 1px 6px 12px;
+}
+
+/* 树行收紧圆角至 8px（Bear 2 / Craft 笔记树标准），悬停树区域时显现缩进引导线 */
+.notes-tree-row {
+  position: relative;
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 8px;
+  color: hsl(var(--foreground));
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: default;
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition), opacity var(--notes-hover-transition);
+}
+
+.notes-tree-row::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 14px;
+  width: 1px;
+  background: var(--notes-hairline, hsl(var(--border) / 50%));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--notes-hover-transition, 120ms ease);
+}
+
+.notes-tree:hover .notes-tree-row::before {
+  opacity: 1;
+}
+
+.notes-tree-row:hover {
+  background: var(--notes-surface-hover, var(--interactive-hover, hsl(var(--accent))));
+}
+
+.notes-tree-row[data-active='true'],
+.notes-tree-row[data-selected='true'] {
+  background: var(--notes-surface-selected, var(--interactive-selected, hsl(var(--accent))));
+}
+
+/* 拖放目标保留主色调提示（与选中态区分） */
+.notes-tree-row[data-drop-target='true'] {
+  background: hsl(var(--primary) / 14%);
+}
+
+.notes-tree-row:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.notes-tree-row[data-active='true'] {
+  font-weight: 500;
+}
+
+.notes-tree-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-tree-folder {
+  color: hsl(var(--muted-foreground));
+  font-weight: 500;
+}
+
+.notes-tree-folder .is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.notes-tree-message {
+  min-height: 120px;
+  padding: 28px 12px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 9px;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+
+.notes-tree-message button {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-control);
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  font: inherit;
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition), opacity var(--notes-hover-transition);
+}
+
+.notes-tree-message button:hover {
+  border-color: hsl(var(--ring));
+  background: hsl(var(--accent));
+}
+
+.notes-tree-message button:focus-visible {
+  border-color: hsl(var(--ring));
+  background: hsl(var(--accent));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+/* 触屏：树加载失败重试按钮固定 26px 压死触控目标，改 auto 并升到 ≥44px（桌面 26px 密度不变） */
+@media (pointer: coarse) {
+  .notes-tree-message button {
+    min-height: 44px;
+    height: auto;
+  }
+}
+
+.notes-tree-loading {
+  padding: 8px 6px;
+  display: grid;
+  gap: 5px;
+}
+
+.notes-tree-loading i {
+  width: 76%;
+  height: 23px;
+  border-radius: var(--notes-radius-control);
+  background: hsl(var(--muted) / 64%);
+  animation: notes-loading-pulse 900ms ease-in-out infinite alternate;
+}
+
+.notes-tree-loading i:nth-child(2) { width: 58%; }
+.notes-tree-loading i:nth-child(3) { width: 84%; }
+.notes-tree-loading i:nth-child(4) { width: 66%; }
+
+/* 导图 pane 懒加载占位（xyflow chunk 拉取期间）：同款脉冲条，居中轻量呈现 */
+.notes-mindmap-loading {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+}
+
+.notes-mindmap-loading i {
+  width: min(220px, 56%);
+  height: 14px;
+  border-radius: var(--notes-radius-control);
+  background: hsl(var(--muted) / 64%);
+  animation: notes-loading-pulse 900ms ease-in-out infinite alternate;
+}
+
+.notes-mindmap-loading i:nth-child(2) { width: min(160px, 42%); }
+.notes-mindmap-loading i:nth-child(3) { width: min(190px, 48%); }
+
+.notes-workspace-main {
+  position: relative;
+  height: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--notes-statusbar-height);
+}
+
+.notes-main-content {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
+}
+
+.notes-main-content[data-backlinks-open='true'] {
+  grid-template-columns: minmax(0, 1fr) clamp(236px, 22vw, 300px);
+}
+
+.notes-main-content[data-backlinks-overlay='true'][data-backlinks-open='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.notes-main-content[data-backlinks-overlay='true'] .notes-backlinks-panel {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+}
+
+.notes-main-content[data-backlinks-overlay='true'][data-backlinks-open='true'] .notes-panes {
+  visibility: hidden;
+}
+
+.notes-panes {
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+.notes-pane-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+.notes-pane-resize {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 1px;
+  width: 1px;
+  min-width: 1px;
+  cursor: col-resize;
+  background: var(--notes-hairline, hsl(var(--border) / 62%));
+  transition: background-color var(--notes-hover-transition);
+}
+
+/* 触屏：常显加深底色作视觉指示（hover 不可达）。
+   命中区不走 ::after 外扩——react-resizable-panels 在 document 层用
+   getBoundingClientRect + hitAreaMargins 做命中检测，伪元素不参与；
+   触控热区由 TSX 侧 hitAreaMargins={{ coarse: 22 }} 扩到 45px ≥ 44px */
+@media (pointer: coarse) {
+  .notes-pane-resize {
+    background: hsl(var(--border) / 88%);
+  }
+}
+
+.notes-pane-resize:hover,
+.notes-pane-resize[data-resize-handle-state='drag'] {
+  background: hsl(var(--primary) / 48%);
+}
+
+.notes-pane-resize:focus-visible {
+  background: hsl(var(--primary) / 48%);
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-workspace-pane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  background: hsl(var(--background));
+}
+
+/* 分屏窗格聚焦区分：激活窗格顶部 2px 主题色细条，未激活窗格轻度降权以便一眼辨识焦点 */
+.notes-workspace-main[data-notes-split='true'] .notes-workspace-pane::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  height: 2px;
+  background: transparent;
+  pointer-events: none;
+  transition: background-color var(--notes-hover-transition);
+}
+
+.notes-workspace-main[data-notes-split='true'] .notes-workspace-pane[data-focused='true']::before {
+  background: hsl(var(--primary));
+}
+
+.notes-workspace-main[data-notes-split='true'] .notes-workspace-pane[data-focused='false'] {
+  background: var(--notes-surface-subtle, color-mix(in hsl, hsl(var(--background)) 96%, hsl(var(--muted)) 4%));
+}
+
+.notes-workspace-main[data-notes-split='true'] .notes-workspace-pane[data-focused='false'] .notes-pane-content {
+  opacity: 0.92;
+  transition: opacity var(--notes-hover-transition);
+}
+
+.notes-tabstrip {
+  min-width: 0;
+  height: 38px;
+  padding: 4px 4px 4px 6px;
+  gap: 2px;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.notes-titlebar-tabs {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  container: notes-tabbar / inline-size;
+
+  /* .wb-title-app-slot 已从红绿灯预留区右侧开始，不能再次叠加完整侧栏宽度。 */
+  padding-left: max(0px, calc(var(--notes-titlebar-sidebar-width, 0px) - var(--wb-macos-traffic-lights-inset, 72px)));
+
+  /* 右侧仅保留贴边呼吸边距，把顶栏右半侧绝大部分宽度留给标签页；侧栏上方与标签空余处保留拖拽热区。 */
+  padding-right: 10px;
+  display: flex;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.notes-titlebar-tabs .notes-tabstrip {
+  height: 100%;
+  flex: 1;
+  border-bottom: 0;
+  background: transparent;
+  pointer-events: none;
+  align-items: stretch;
+  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
+}
+
+.notes-tabs-overflow {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+
+/* 触屏横向分配真实的 44px，避免负 margin 侵入最后一个标签的命中区。 */
+@media (pointer: coarse) {
+  .notes-tabs-overflow {
+    flex-basis: 44px;
+  }
+
+  .notes-tabs-overflow .notes-icon-button {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+}
+
+.notes-tabs-overflow-menu {
+  position: fixed;
+  z-index: 2200;
+  width: min(280px, calc(100vw - 24px));
+  max-height: min(420px, calc(100vh - 64px));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-popup, 12px);
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: var(--notes-popover-shadow, 0 10px 28px hsl(var(--shadow-base) / 20%));
+}
+
+.notes-tabs-overflow-menu-viewport {
+  padding: 4px;
+}
+
+.notes-tabs-overflow-menu button {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border: 0;
+  border-radius: var(--notes-radius-row, 6px);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition);
+}
+
+.notes-tabs-overflow-menu button:hover,
+.notes-tabs-overflow-menu button[data-active='true'] {
+  background: hsl(var(--accent));
+}
+
+.notes-tabs-overflow-menu button:focus-visible {
+  background: hsl(var(--accent));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.notes-tabs-overflow-menu button span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 溢出菜单行内的分屏徽标 / 固定针 / 未保存圆点：右侧对齐，复用 tab 语义 */
+.notes-tabs-overflow-menu button .notes-tab-split-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: var(--notes-radius-control, 6px);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+}
+
+.notes-tabs-overflow-menu button[data-active='true'] .notes-tab-split-badge,
+.notes-tabs-overflow-menu button .notes-tab-split-badge[data-pane='right'] {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 14%);
+}
+
+.notes-tabs-overflow-menu button .notes-tab-pin,
+.notes-tabs-overflow-menu button .notes-tab-state {
+  flex: 0 0 auto;
+}
+
+.notes-tabs-overflow-menu button[data-save-state='saving'] .notes-tab-state {
+  animation: notes-saving-pulse 900ms ease-in-out infinite alternate;
+}
+
+/* 触屏：溢出菜单行 30px 目标过小，升到 ≥44px（桌面 30px 密度不变） */
+@media (pointer: coarse) {
+  .notes-tabs-overflow-menu button {
+    min-height: 44px;
+  }
+}
+
+.notes-titlebar-tabs .notes-tab {
+  height: 28px;
+  align-self: center;
+  pointer-events: auto;
+}
+
+.notes-titlebar-tabs .notes-tab[data-active='true'] {
+  height: 28px;
+}
+
+.notes-tab {
+  position: relative;
+  height: 30px;
+  width: 172px;
+  min-width: 112px;
+  max-width: 220px;
+  flex: 1 1 172px;
+  display: flex;
+  align-items: center;
+  border-right: 0;
+  border-radius: 7px;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition),
+    border-color var(--notes-hover-transition),
+    box-shadow var(--notes-hover-transition),
+    opacity var(--notes-hover-transition);
+}
+
+.notes-tab:hover {
+  color: hsl(var(--foreground));
+  background: var(--notes-surface-hover, hsl(var(--accent) / 60%));
+}
+
+.notes-tab[data-active='true'] {
+  height: 30px;
+  color: hsl(var(--foreground));
+  background: var(--notes-surface-selected, hsl(var(--foreground) / 6.5%));
+  box-shadow: inset 0 0 0 1px var(--notes-hairline, hsl(var(--border) / 45%));
+}
+
+.notes-tab[data-main-split='true'],
+.notes-tab[data-right-split='true'] {
+  color: hsl(var(--foreground));
+  box-shadow: inset 0 0 0 1px var(--notes-hairline, hsl(var(--border) / 38%));
+}
+
+.notes-tab[data-main-split='true'][data-active='true'],
+.notes-tab[data-right-split='true'][data-active='true'] {
+  background: var(--notes-surface-selected, hsl(var(--foreground) / 6.5%));
+  box-shadow: inset 0 0 0 1px var(--notes-hairline, hsl(var(--border) / 45%));
+}
+
+.notes-tab[data-drop-position]::after {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  /* 保留 1px：tab 投放指示条为细竖线，非行/控件/浮层圆角语言 */
+  border-radius: 1px;
+  content: '';
+  background: hsl(var(--primary));
+  pointer-events: none;
+}
+
+.notes-tab[data-drop-position='before']::after {
+  left: 0;
+}
+
+.notes-tab[data-drop-position='after']::after {
+  right: 0;
+}
+
+.notes-tab > button:first-child {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  padding: 0 3px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+.notes-tab > button:first-child:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.notes-tab > button > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-tab-label[data-disambiguated='true'] {
+  display: inline-flex;
+  align-items: baseline;
+  text-overflow: clip;
+}
+
+.notes-tab-label-prefix {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.72;
+}
+
+.notes-tab-label-suffix {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-tab-pin {
+  flex: 0 0 auto;
+  color: hsl(var(--primary));
+  opacity: 0.72;
+}
+
+.notes-tab-state {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  /* 保留 50%：保存状态圆点，非行/控件/浮层圆角语言 */
+  border-radius: 50%;
+  background: currentcolor;
+  /* 出现时弹性放大：脏标记（●）从无到有的瞬间可感知 */
+  animation: notes-dirty-pop 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.notes-tab[data-save-state='saving'] .notes-tab-state {
+  animation: notes-saving-pulse 900ms ease-in-out infinite alternate;
+}
+
+[data-save-state='failed'] .notes-tab-state,
+[data-save-state='conflict'] .notes-tab-state {
+  color: hsl(var(--destructive));
+}
+
+.notes-tab .notes-icon-button {
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  opacity: 0;
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition), opacity var(--notes-hover-transition);
+}
+
+.notes-tab:hover .notes-icon-button, .notes-tab[data-active='true'] .notes-icon-button {
+  opacity: 1;
+}
+
+.notes-tab:focus-within .notes-icon-button {
+  opacity: 1;
+}
+
+/* 触屏（仿 NotesWorkspaceTree .nwt-row-more）：hover 不可达，关闭按钮常显；
+   扩到 44px 触控目标，负 margin 抵消占位（视觉图标不变，横向仍占 24px + 4px 右距） */
+@media (pointer: coarse) {
+  .notes-tab .notes-icon-button {
+    width: 44px;
+    height: 44px;
+    margin: -10px -6px -10px -10px;
+    opacity: 1;
+  }
+
+  /* 标签选择钮受 36/40px 标签条（含标题栏内嵌模式）约束，不硬叠 44 视觉：
+     伪元素纵向外扩到 ≥44px 命中；关闭钮在 DOM 后位，重叠区命中不受影响 */
+  .notes-tab > button:first-child {
+    position: relative;
+  }
+
+  .notes-tab > button:first-child::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+}
+
+.notes-pane-content, .notes-document-host {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: clip;
+}
+
+.notes-document-host:not([hidden]) {
+  animation: notes-tab-crossfade var(--notes-tab-transition-duration, 150ms) ease-out;
+}
+
+.notes-document-host[hidden] {
+  display: none;
+}
+
+.notes-empty-pane {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.notes-statusbar {
+  min-width: 0;
+  height: var(--notes-statusbar-height);
+  min-height: 0;
+  padding: 0 9px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  overflow: hidden;
+  border-top: 0;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  font-size: 11px;
+  opacity: 0;
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
+  contain: strict;
+}
+
+.notes-statusbar button,
+.notes-statusbar [role='button'] {
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition), opacity var(--notes-hover-transition);
+}
+
+.notes-statusbar button:focus-visible,
+.notes-statusbar [role='button']:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-statusbar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-statusbar span:last-child {
+  padding-left: 16px;
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+.notes-split-indicator {
+  display: none;
+}
+
+.notes-context-menu {
+  position: fixed;
+  z-index: 50;
+  width: 148px;
+  padding: 4px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-popup);
+  background: hsl(var(--popover));
+  box-shadow: var(--notes-popover-shadow);
+  transform-origin: top left;
+  animation: notes-surface-enter var(--notes-popup-enter-duration, 150ms)
+    var(--notes-popup-enter-easing, var(--dropdown-ease, cubic-bezier(0.22, 1, 0.36, 1)));
+}
+
+.notes-context-menu button {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--notes-radius-row);
+  color: hsl(var(--popover-foreground));
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition), opacity var(--notes-hover-transition);
+}
+
+.notes-context-menu button:hover {
+  background: hsl(var(--accent));
+}
+
+.notes-context-menu button:focus-visible {
+  background: hsl(var(--accent));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-context-menu button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.notes-context-menu button.is-danger {
+  color: hsl(var(--destructive));
+}
+
+/* 触屏：菜单项固定 28px 压死触控目标，改 auto 并升到 ≥44px（桌面 28px 密度不变） */
+@media (pointer: coarse) {
+  .notes-context-menu button {
+    min-height: 44px;
+    height: auto;
+  }
+}
+
+.notes-tab-context-menu {
+  width: auto;
+  min-width: 168px;
+  max-width: min(260px, calc(100vw - 16px));
+}
+
+.notes-tab-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.notes-tab-context-menu button > svg {
+  flex-shrink: 0;
+}
+
+/* 无图标的菜单项与带图标项文字对齐：留出 14px 图标位 + 7px 间距 */
+.notes-tab-context-menu button:not(:has(svg)) {
+  padding-left: 29px;
+}
+
+.notes-context-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notes-context-menu-separator {
+  height: 1px;
+  margin: 4px;
+  background: hsl(var(--border));
+}
+
+/* ============================================================================
+   资源管理器行内表面（新建文件夹输入行 / 删除确认条，非模态，无 scrim）
+   入场统一走共享 .ui-rise-in（150ms + var(--dropdown-ease)，自带 reduced-motion 降级）
+   ============================================================================ */
+
+.notes-inline-create {
+  margin: 0 8px 6px;
+  flex: 0 0 auto;
+  display: grid;
+  gap: 4px;
+}
+
+.notes-inline-create-row {
+  height: 30px;
+  padding: 0 7px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid hsl(var(--ring));
+  border-radius: var(--notes-radius-control);
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--background));
+  box-shadow: 0 0 0 1px hsl(var(--ring) / 35%);
+}
+
+.notes-inline-create-row input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: hsl(var(--foreground));
+  background: transparent;
+  font: inherit;
+}
+
+/* 触屏：输入行固定 30px 压死触控目标，改 auto 并升到 ≥44px；
+   input 提到 16px 防 iOS Safari 聚焦自动放大（桌面 30px 密度不变） */
+@media (pointer: coarse) {
+  .notes-inline-create-row {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .notes-inline-create-row input {
+    font-size: 16px;
+  }
+}
+
+.notes-inline-confirm {
+  margin: 0 8px 6px;
+  padding: 8px 10px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid hsl(var(--destructive) / 35%);
+  border-radius: var(--notes-radius-control);
+  background: hsl(var(--destructive) / 8%);
+  font-size: 12px;
+  line-height: 1.45;
+  color: hsl(var(--foreground));
+}
+
+.notes-inline-confirm-copy {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notes-inline-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.notes-inline-confirm-actions button {
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-control);
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition);
+}
+
+.notes-inline-confirm-actions button:hover {
+  background: hsl(var(--accent));
+}
+
+.notes-inline-confirm-actions button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-inline-confirm-actions button.is-danger {
+  border-color: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+  background: hsl(var(--destructive));
+}
+
+/* 危险主按钮 hover：整体加深而非退回 accent（对齐 NotesTrashDialog 确认条） */
+.notes-inline-confirm-actions button.is-danger:hover {
+  border-color: color-mix(in hsl, hsl(var(--destructive)) 86%, hsl(var(--shadow-base, 0 0% 0%)) 14%);
+  background: color-mix(in hsl, hsl(var(--destructive)) 86%, hsl(var(--shadow-base, 0 0% 0%)) 14%);
+}
+
+/* 触屏：删除确认条按钮固定 26px 压死触控目标，改 auto 并升到 ≥44px（桌面 26px 密度不变） */
+@media (pointer: coarse) {
+  .notes-inline-confirm-actions button {
+    min-height: 44px;
+    height: auto;
+  }
+}
+
+.notes-inline-error {
+  margin: 0;
+  color: hsl(var(--destructive));
+  font-size: 12px;
+}
+
+/* 名称输入接近上限（>450 字符）时的字符计数；到达 500 上限转警示色 */
+.notes-inline-counter {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.notes-inline-counter[data-at-limit='true'] {
+  color: hsl(var(--destructive));
+}
+
+.notes-trash-dialog {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+}
+
+.notes-trash-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notes-trash-dialog-header h2 {
+  margin-bottom: 12px;
+}
+
+.notes-trash-list {
+  min-height: 0;
+  max-height: min(420px, 55vh);
+  border-top: 1px solid hsl(var(--border));
+}
+
+.notes-trash-item {
+  min-height: 36px;
+  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid hsl(var(--border) / 65%);
+  transition: background-color var(--notes-hover-transition), color var(--notes-hover-transition), border-color var(--notes-hover-transition), opacity var(--notes-hover-transition);
+}
+
+.notes-trash-item > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-trash-item .notes-icon-button {
+  flex: 0 0 auto;
+}
+
+@keyframes notes-saving-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+@keyframes notes-dirty-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes notes-loading-pulse {
+  from { opacity: 0.45; }
+  to { opacity: 0.9; }
+}
+
+@keyframes notes-surface-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes notes-scrim-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes notes-tab-crossfade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.notes-workspace[data-compact='true'] .notes-main-content[data-backlinks-open='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.notes-workspace[data-compact='true'] .notes-main-content .notes-backlinks-panel {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+}
+
+/* compact 分屏固定 50/50、不渲染拖拽手柄（对照 VerticalResizable fixed），仅留 1px 静态分隔线 */
+.notes-workspace[data-compact='true'] .notes-pane-panel + .notes-pane-panel {
+  border-top: 1px solid hsl(var(--border) / 88%);
+}
+
+.notes-workspace[data-compact='true'] .notes-statusbar span:first-child {
+  display: none;
+}
+
+.notes-workspace[data-compact='true'] .notes-statusbar {
+  justify-content: flex-end;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-icon-button,
+  .notes-chrome-backlinks-btn,
+  .notes-explorer-overflow-menu > button,
+  .notes-tabs-overflow-menu button,
+  .notes-search,
+  .notes-search-tag-btn,
+  .notes-tree-root,
+  .notes-tree-row,
+  .notes-tree-message button,
+  .notes-pane-resize,
+  .notes-workspace-main[data-notes-split='true'] .notes-workspace-pane::before,
+  .notes-workspace-main[data-notes-split='true'] .notes-workspace-pane[data-focused='false'] .notes-pane-content,
+  .notes-tab,
+  .notes-tab .notes-icon-button,
+  .notes-statusbar button,
+  .notes-statusbar [role='button'],
+  .notes-context-menu button,
+  .notes-resource-dialog input,
+  .notes-resource-dialog button,
+  .notes-trash-item,
+  .notes-workspace[data-compact='true'] .notes-explorer {
+    transition-duration: 0.01ms;
+  }
+
+  .notes-icon-button:active:not(:disabled),
+  .notes-chrome-backlinks-btn:active:not(:disabled) {
+    transform: none;
+  }
+
+  .notes-explorer {
+    transition: none;
+  }
+
+  .notes-tab-state,
+  .notes-tree-loading i,
+  .notes-explorer-overflow-menu,
+  .notes-context-menu,
+  .notes-dialog-scrim,
+  .notes-resource-dialog,
+  .notes-document-host:not([hidden]) {
+    animation: none;
+  }
+
+  .notes-titlebar-tabs .notes-tabstrip {
+    scroll-behavior: auto;
+  }
+
+  .notes-files-subscreen {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   窄窗「文件」全屏内联子屏（P0-5 去抽屉化）
+   ============================================================================ */
+
+.notes-files-subscreen {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: hsl(var(--background));
+  animation: notes-files-subscreen-enter var(--notes-popup-enter-duration, 150ms)
+    cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.notes-files-subscreen-header {
+  min-height: 48px;
+  padding: 0 12px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+}
+
+/* 顶栏返回：≥44px 触控目标 */
+.notes-files-subscreen-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--notes-radius-control, 6px);
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--notes-hover-transition, var(--notes-hover-transition)),
+    color var(--notes-hover-transition, var(--notes-hover-transition));
+}
+
+.notes-files-subscreen-back:hover {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+}
+
+.notes-files-subscreen-back:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-files-subscreen-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.9);
+}
+
+.notes-files-subscreen-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--android-safe-area-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+.notes-files-subscreen-body .notes-explorer {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 子屏内树行 / 收藏行放大到触控目标（行高 ≥44px） */
+.notes-files-subscreen .notes-tree-row,
+.notes-files-subscreen .nwt-row {
+  min-height: 44px;
+}
+
+@keyframes notes-files-subscreen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 单顶栏：活动笔记的保存状态/阅读/页面▾ 并入标题栏标签带右端（对齐 Notion topbar）。
+   标题栏整体 pointer-events:none 以保留拖拽，操作位自身恢复命中。
+   标签栏优先：右端动作默认以紧凑图标呈现，留出 1px 细分割线区隔标签与页面操作。 */
+.notes-titlebar-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: 4px;
+  padding-left: 7px;
+  pointer-events: auto;
+}
+
+.notes-titlebar-actions:empty {
+  display: none;
+}
+
+.notes-titlebar-actions::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--notes-hairline, hsl(var(--border) / 60%));
+  pointer-events: none;
+}
+
+.notes-chrome-backlinks-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  margin-left: 2px;
+  border: 0;
+  border-radius: var(--notes-radius-control, 6px);
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition),
+    transform var(--notes-hover-transition);
+}
+
+/* 标题栏右端「链接」按钮常驻图标态（悬停 title 与 aria-label 保留完整说明），避免挤占标签宽度 */
+.notes-titlebar-tabs .notes-chrome-backlinks-btn {
+  width: 28px;
+  padding: 0;
+  margin-left: 2px;
+  justify-content: center;
+}
+
+.notes-titlebar-tabs .notes-chrome-backlinks-btn > span {
+  display: none;
+}
+
+.notes-titlebar-tabs .notes-titlebar-actions:empty + .notes-chrome-backlinks-btn {
+  margin-left: 6px;
+}
+
+.notes-chrome-backlinks-btn:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.notes-chrome-backlinks-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.notes-chrome-backlinks-btn[data-active='true'] {
+  background: hsl(var(--primary) / 12%);
+  color: hsl(var(--primary));
+}
+
+.notes-chrome-backlinks-btn[data-active='true']:hover {
+  background: hsl(var(--primary) / 18%);
+  color: hsl(var(--primary));
+}
+
+.notes-chrome-backlinks-btn:focus-visible {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-statusbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notes-chrome-backlinks-btn.is-statusbar {
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 0;
+  gap: 4px;
+  font-size: 11px;
+}
+
+/* 触屏：标题栏在 coarse 下升至 44px，图标按钮实占 44×44px 避免与相邻按钮热区重叠 */
+@media (pointer: coarse) {
+  .notes-titlebar-tabs .notes-chrome-backlinks-btn:not(.is-statusbar) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .notes-chrome-backlinks-btn:not(.is-statusbar) {
+    position: relative;
+  }
+
+  .notes-chrome-backlinks-btn:not(.is-statusbar)::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+
+  .notes-titlebar-tabs .notes-chrome-backlinks-btn:not(.is-statusbar)::after {
+    display: none;
+  }
+}
+
+/* ── 窄工作台分屏窗口（440–560px）标签栏容器查询：压缩标签与次要文字，不溢出不裁切主操作 ── */
+@container notes-tabbar (max-width: 560px) {
+  .notes-tab {
+    min-width: 92px;
+    flex-basis: 132px;
+  }
+
+  .notes-tab > button:first-child {
+    padding: 0 2px 0 8px;
+    gap: 4px;
+  }
+
+  .notes-titlebar-actions {
+    margin-left: 2px;
+    padding-left: 2px;
+    gap: 1px;
+  }
+
+  .notes-titlebar-actions::before {
+    display: none;
+  }
+
+  .notes-chrome-backlinks-btn,
+  .notes-titlebar-tabs .notes-chrome-backlinks-btn {
+    width: 28px;
+    padding: 0;
+    margin-left: 1px;
+    justify-content: center;
+  }
+
+  .notes-chrome-backlinks-btn > span {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .notes-chrome-backlinks-btn:not(.is-statusbar)::after {
+      inset: -8px;
+    }
+  }
+}
+
+@container notes-tabbar (max-width: 460px) {
+  .notes-tabstrip {
+    padding: 4px 2px;
+  }
+
+  .notes-tab {
+    min-width: 72px;
+    flex-basis: 108px;
+  }
+
+  .notes-tabs-overflow {
+    flex-basis: 28px;
+  }
+
+  .notes-chrome-backlinks-btn,
+  .notes-titlebar-tabs .notes-chrome-backlinks-btn {
+    width: 26px;
+  }
+
+  @media (pointer: coarse) {
+    .notes-tabs-overflow {
+      flex-basis: 44px;
+    }
+  }
+}

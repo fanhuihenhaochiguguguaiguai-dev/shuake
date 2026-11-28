@@ -1,0 +1,463 @@
+.notes-backlinks-panel {
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+  container-name: notes-backlinks;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--notes-hairline, hsl(var(--border)));
+  color: hsl(var(--foreground));
+  background: var(--notes-surface-paper, hsl(var(--background)));
+  font: 13px/1.4 var(--font-family);
+  letter-spacing: 0;
+}
+
+.notes-backlinks-panel-header {
+  min-height: 40px;
+  padding: 0 6px;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 4px;
+  border-bottom: 1px solid var(--notes-hairline, hsl(var(--border)));
+}
+
+.notes-backlinks-panel-heading {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 6px 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 1px;
+}
+
+.notes-backlinks-panel-header h2,
+.notes-backlinks-panel-section h3,
+.notes-backlinks-panel-section p {
+  margin: 0;
+}
+
+.notes-backlinks-panel-header h2 {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-backlinks-panel-heading span {
+  overflow: hidden;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 当前笔记名：页签模式下隐藏独立子标题行，避免与主编辑器标题重复堆叠 */
+.notes-backlinks-panel-note {
+  display: none;
+}
+
+/* ===== 统一右侧栏页签（大纲 / 属性 / 链接 / 图谱）——下划线式，占满头部高度 ===== */
+
+.notes-backlinks-panel-tabs {
+  min-width: 0;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: 2px;
+  container-type: inline-size;
+}
+
+.notes-backlinks-panel-tab {
+  position: relative;
+  min-width: 0;
+  padding: 0 7px;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 0;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--notes-hover-transition);
+}
+
+.notes-backlinks-panel-tab::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  bottom: -1px;
+  left: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background-color var(--notes-hover-transition);
+}
+
+@container (max-width: 240px) {
+  .notes-backlinks-panel-tab {
+    padding: 0 4px;
+  }
+
+  .notes-backlinks-panel-tab::after {
+    right: 4px;
+    left: 4px;
+  }
+}
+
+.notes-backlinks-panel-tab:hover {
+  color: hsl(var(--foreground));
+}
+
+.notes-backlinks-panel-tab[aria-selected='true'] {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+
+.notes-backlinks-panel-tab[aria-selected='true']::after {
+  background: hsl(var(--primary));
+}
+
+.notes-backlinks-panel-tab:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+  border-radius: var(--notes-radius-control);
+}
+
+/* 大纲页：全高弹性容器，将 100% 面板高度交由独立大纲滚动区使用 */
+.notes-backlinks-panel-outline {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.notes-backlinks-panel-outline > .notes-context-panel {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background: transparent;
+}
+
+/* 属性页：单一平滑滚动容器，不出现嵌套滚动条 */
+.notes-backlinks-panel-properties {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* Properties content flows into the panel's single scroll region without nested scrollbars. */
+.notes-backlinks-panel-properties > .notes-context-panel {
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  background: transparent;
+}
+
+.notes-backlinks-panel-properties .notes-context-scroll,
+.notes-backlinks-panel-properties .notes-context-properties-scroll {
+  overflow: visible;
+  flex: 0 0 auto;
+}
+
+.notes-backlinks-panel-properties > section {
+  flex: 0 0 auto;
+  padding-inline: 12px;
+}
+
+/* Author display:flex rules must not override the native hidden attribute. */
+.notes-backlinks-panel > .notes-backlinks-panel-body[hidden],
+.notes-backlinks-panel > .notes-backlinks-panel-outline[hidden],
+.notes-backlinks-panel > .notes-backlinks-panel-properties[hidden],
+.notes-backlinks-panel > .notes-backlinks-panel-graph[hidden] {
+  display: none;
+}
+
+/* 属性页内容沿用面板底色，避免 NotesContextPanel 自带 bg-background 割裂 */
+.notes-backlinks-panel-properties > div {
+  background: transparent;
+}
+
+/* 图谱页：撑满剩余高度，画布自身处理滚动/缩放 */
+.notes-backlinks-panel-graph {
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.notes-backlinks-panel-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.notes-backlinks-panel-icon-button {
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--notes-radius-control);
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition),
+    border-color var(--notes-hover-transition),
+    opacity var(--notes-hover-transition);
+}
+
+.notes-backlinks-panel-icon-button:hover {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+}
+
+.notes-backlinks-panel-icon-button:focus-visible,
+.notes-backlinks-panel-link:focus-visible,
+.notes-backlinks-panel-message button:focus-visible {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.notes-backlinks-panel-icon-button:disabled,
+.notes-backlinks-panel-link:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.notes-backlinks-panel-body {
+  min-height: 0;
+  flex: 1;
+}
+
+.notes-backlinks-panel-section {
+  padding: 10px 8px 8px;
+  border-bottom: 1px solid var(--notes-hairline, hsl(var(--border) / 72%));
+}
+
+.notes-backlinks-panel-section h3 {
+  min-height: 20px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* 计数徽标：去掉独立胶囊底色，改为紧随标题的 tabular-nums 淡色数字 */
+.notes-backlinks-panel-section-count {
+  padding: 0 2px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: hsl(var(--muted-foreground) / 75%);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.notes-backlinks-panel-section ul {
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes-backlinks-panel-section p {
+  padding: 5px 4px 2px;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+}
+
+.notes-backlinks-panel-link {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--notes-radius-row);
+  color: hsl(var(--foreground));
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition),
+    border-color var(--notes-hover-transition),
+    opacity var(--notes-hover-transition);
+}
+
+.notes-backlinks-panel-link:hover {
+  background: hsl(var(--accent));
+}
+
+.notes-backlinks-panel-link > svg,
+.notes-backlinks-panel-unresolved-link > svg {
+  flex: 0 0 auto;
+  color: hsl(var(--muted-foreground));
+}
+
+.notes-backlinks-panel-link-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+
+.notes-backlinks-panel-link-title,
+.notes-backlinks-panel-link-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-backlinks-panel-link-title {
+  font-size: 12px;
+}
+
+.notes-backlinks-panel-link-name {
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+}
+
+.notes-backlinks-panel-unresolved-link {
+  min-width: 0;
+  min-height: 30px;
+  padding: 5px 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  color: hsl(var(--muted-foreground));
+}
+
+.notes-backlinks-panel-unresolved-link code {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-backlinks-panel-message {
+  min-height: 128px;
+  padding: 18px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 9px;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+
+.notes-backlinks-panel-message-error,
+.notes-backlinks-panel-open-error {
+  color: hsl(var(--destructive));
+}
+
+.notes-backlinks-panel-message button {
+  height: 27px;
+  padding: 0 9px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--notes-radius-control);
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background-color var(--notes-hover-transition),
+    color var(--notes-hover-transition),
+    border-color var(--notes-hover-transition),
+    opacity var(--notes-hover-transition);
+}
+
+.notes-backlinks-panel-message button:hover {
+  background: hsl(var(--accent));
+}
+
+.notes-backlinks-panel-open-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid hsl(var(--destructive) / 28%);
+  background: hsl(var(--destructive) / 7%);
+  font-size: 11px;
+}
+
+.notes-backlinks-panel-spinner {
+  animation: notes-backlinks-panel-spin 850ms linear infinite;
+}
+
+@keyframes notes-backlinks-panel-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 触屏放大反链行命中区；桌面维持 32px 密度 */
+@media (pointer: coarse) {
+  .notes-backlinks-panel-link {
+    min-height: 44px;
+  }
+
+  .notes-backlinks-panel-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .notes-backlinks-panel-message button {
+    min-height: 44px;
+    height: auto;
+  }
+
+  /* 属性/链接页签随 40px 头部拉伸：min-height/min-width 均满足 44px 触控热区 */
+  .notes-backlinks-panel-tab {
+    min-height: 44px;
+    min-width: 44px;
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-backlinks-panel-tab,
+  .notes-backlinks-panel-tab::after,
+  .notes-backlinks-panel-icon-button,
+  .notes-backlinks-panel-link,
+  .notes-backlinks-panel-message button {
+    transition-duration: 0.01ms;
+  }
+
+  .notes-backlinks-panel-spinner {
+    animation: none;
+  }
+}

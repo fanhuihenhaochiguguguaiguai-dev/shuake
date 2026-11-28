@@ -1,0 +1,42 @@
+/**
+ * EmptyDesktop.css
+ * ---------------------------------------------------------------------------
+ * 桌面为空且存在可恢复快照时，顶部居中展示的「恢复上次桌面」轻量胶囊。
+ */
+
+.wb-empty-restore-pill {
+  position: absolute;
+  top: 18px;
+  inset-inline: 0;
+  width: fit-content;
+  margin-inline: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: var(--wb-shadow-idle);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary, hsl(var(--foreground)));
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: box-shadow 160ms ease;
+}
+
+.wb-empty-restore-pill:hover {
+  box-shadow: var(--wb-shadow-focused, var(--wb-shadow-idle));
+}
+
+.wb-empty-restore-pill:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-empty-restore-pill {
+    transition: none;
+  }
+}
