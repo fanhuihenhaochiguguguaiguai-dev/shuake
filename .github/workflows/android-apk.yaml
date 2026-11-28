@@ -21,7 +21,11 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$manager"
+          "$manager" --sdk_root="$sdk" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build and run unit tests
         run: ./gradlew --no-daemon :app:assembleDebug :library-kotlin:test
       - name: Verify the signed APK
