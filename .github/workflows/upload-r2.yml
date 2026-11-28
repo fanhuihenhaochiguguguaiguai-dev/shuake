@@ -28,7 +28,7 @@ jobs:
           echo "value=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
 
       - name: Download Release Assets
-        uses: robinraju/release-downloader@c39a3b234af58f0cf85888573d361fb6fa281534
+        uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f
         with:
           repository: ${{ github.repository }}
           tag: ${{ steps.tag.outputs.value }}
