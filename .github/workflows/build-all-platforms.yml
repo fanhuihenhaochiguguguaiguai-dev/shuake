@@ -27,6 +27,7 @@ env:
 
 jobs:
   build-macos:
+    if: github.repository == 'helixnow/deep-student'
     name: macOS arm64
     runs-on: macos-26
     env:
@@ -84,6 +85,7 @@ jobs:
           retention-days: 14
 
   build-windows:
+    if: github.repository == 'helixnow/deep-student'
     name: Windows x64
     runs-on: windows-latest
     env:
@@ -138,6 +140,7 @@ jobs:
           retention-days: 14
 
   build-linux:
+    if: github.repository == 'helixnow/deep-student'
     name: Linux x64
     runs-on: ubuntu-latest
     env:
@@ -194,6 +197,7 @@ jobs:
           retention-days: 14
 
   build-android:
+    if: github.repository == 'helixnow/deep-student'
     name: Android debug APK
     runs-on: ubuntu-latest
     steps:
@@ -242,6 +246,7 @@ jobs:
           retention-days: 14
 
   build-ios:
+    if: github.repository == 'helixnow/deep-student'
     name: iOS simulator app
     runs-on: macos-26
     steps:

@@ -19,6 +19,7 @@ env:
 
 jobs:
   build-config:
+    if: github.repository == 'helixnow/deep-student'
     name: Build Configuration Contracts
     runs-on: ubuntu-22.04
     timeout-minutes: 15
@@ -34,6 +35,7 @@ jobs:
       - run: node scripts/ci/check-public-surface.mjs
 
   plugin-consistency:
+    if: github.repository == 'helixnow/deep-student'
     name: Plugin Migration Consistency
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -47,6 +49,7 @@ jobs:
       - run: npm run test:plugins
 
   frontend-checks:
+    if: github.repository == 'helixnow/deep-student'
     name: Frontend · ${{ matrix.task }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
@@ -91,7 +94,7 @@ jobs:
   frontend:
     name: Frontend
     needs: [frontend-checks]
-    if: always()
+    if: github.repository == 'helixnow/deep-student' && (always())
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
@@ -100,6 +103,7 @@ jobs:
           RESULT: ${{ needs.frontend-checks.result }}
 
   frontend-tests:
+    if: github.repository == 'helixnow/deep-student'
     name: Frontend Tests (Vitest ${{ matrix.shard }}/4)
     runs-on: ubuntu-22.04
     timeout-minutes: 30
@@ -122,6 +126,7 @@ jobs:
       - run: npx vitest run --shard=${{ matrix.shard }}/4 --logHeapUsage
 
   changes:
+    if: github.repository == 'helixnow/deep-student'
     name: Detect Changed Paths
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -169,7 +174,7 @@ jobs:
   provider-contract:
     name: Cloud Provider Contract Gate (${{ matrix.provider }})
     needs: [changes]
-    if: github.event_name != 'pull_request' || needs.changes.outputs.provider-contract == 'true'
+    if: github.repository == 'helixnow/deep-student' && (github.event_name != 'pull_request' || needs.changes.outputs.provider-contract == 'true')
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     strategy:
@@ -231,7 +236,7 @@ jobs:
     # The public main ruleset requires this actual host migration check as Backend.
     name: Backend
     needs: [build-config, changes]
-    if: github.event_name != 'pull_request' || needs.changes.outputs.code != 'false'
+    if: github.repository == 'helixnow/deep-student' && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false')
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
@@ -276,7 +281,7 @@ jobs:
 
   required:
     name: CI Required
-    if: always()
+    if: github.repository == 'helixnow/deep-student' && (always())
     needs: [build-config, plugin-consistency, frontend, frontend-tests, changes, provider-contract, migration-gate, examples]
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -296,6 +301,7 @@ jobs:
             }'
 
   examples:
+    if: github.repository == 'helixnow/deep-student'
     name: Community Plugin Examples
     runs-on: ubuntu-22.04
     timeout-minutes: 15

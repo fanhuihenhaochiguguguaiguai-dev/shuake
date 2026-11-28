@@ -32,11 +32,14 @@ permissions:
 jobs:
   candidate:
     if: >-
-      github.event_name != 'workflow_run' ||
+      github.repository == 'helixnow/deep-student' &&
       (
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.head_repository.full_name == github.repository
+        github.event_name != 'workflow_run' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
       )
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -127,7 +130,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
   release:
     needs: candidate
-    if: needs.candidate.outputs.tag != ''
+    if: github.repository == 'helixnow/deep-student' && (needs.candidate.outputs.tag != '')
     uses: ./.github/workflows/reusable-release-pipeline.yml
     with:
       tag_name: ${{ needs.candidate.outputs.tag }}

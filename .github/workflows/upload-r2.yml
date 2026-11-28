@@ -16,6 +16,7 @@ env:
 
 jobs:
   upload-to-r2:
+    if: github.repository == 'helixnow/deep-student'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

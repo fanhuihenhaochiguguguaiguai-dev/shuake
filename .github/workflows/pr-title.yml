@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   semantic-pr-title:
+    if: github.repository == 'helixnow/deep-student'
     name: Semantic PR Title
     runs-on: ubuntu-22.04
     timeout-minutes: 5

@@ -35,6 +35,7 @@ env:
 
 jobs:
   preflight:
+    if: github.repository == 'helixnow/deep-student'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -99,6 +100,7 @@ jobs:
           fi
 
   build-android:
+    if: github.repository == 'helixnow/deep-student'
     needs: [preflight]
     uses: ./.github/workflows/reusable-build-android.yml
     with:
@@ -108,7 +110,7 @@ jobs:
     secrets: inherit
 
   publish:
-    if: ${{ !inputs.artifact_only }}
+    if: github.repository == 'helixnow/deep-student' && (!inputs.artifact_only)
     concurrency:
       group: release-assets-${{ github.repository }}
       cancel-in-progress: false

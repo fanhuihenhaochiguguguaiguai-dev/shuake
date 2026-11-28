@@ -25,6 +25,7 @@ env:
   DEEP_STUDENT_BUILD_NUMBER: '14639'
 jobs:
   fixtures:
+    if: github.repository == 'helixnow/deep-student'
     name: Migration fixtures (Host tests, upgrade + fault + scale)
     runs-on: ubuntu-22.04
     timeout-minutes: 100
@@ -102,7 +103,7 @@ jobs:
   notify:
     name: Report nightly outcome
     needs: fixtures
-    if: always() && !cancelled()
+    if: github.repository == 'helixnow/deep-student' && (always() && !cancelled())
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     permissions:

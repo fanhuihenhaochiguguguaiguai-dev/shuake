@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release-please:
+    if: github.repository == 'helixnow/deep-student'
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:

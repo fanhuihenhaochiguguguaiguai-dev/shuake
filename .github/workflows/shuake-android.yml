@@ -1,0 +1,108 @@
+name: Shuake Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shuake-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$manager"
+          "$manager" --sdk_root="$sdk" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Install locked dependencies
+        run: |
+          npm ci --legacy-peer-deps
+          npm --prefix mobile ci --legacy-peer-deps
+      - name: Build with the original Android packaging script
+        run: |
+          export DEEP_STUDENT_BUILD_NUMBER=$((20000 + GITHUB_RUN_NUMBER))
+          node mobile/scripts/build-apk.mjs --output "$GITHUB_WORKSPACE/android-output/shuake-android.apk"
+      - name: Run the upstream mobile UI smoke test
+        run: |
+          npm --prefix mobile exec -- playwright install --with-deps chromium
+          npm --prefix mobile run test:ui-smoke
+      - name: Verify APK identity and signature
+        id: verify
+        run: |
+          version="$(jq -r .version package.json)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cp LICENSE android-output/
+          cd android-output
+          tools="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --print-certs shuake-android.apk | tee signature.txt
+          "$tools/zipalign" -c -P 16 4 shuake-android.apk
+          unzip -tq shuake-android.apk
+          "$tools/aapt" dump badging shuake-android.apk > android-package.txt
+          grep -F "versionName='$version'" android-package.txt
+          grep -Fx "sdkVersion:'24'" android-package.txt
+          sha256sum shuake-android.apk > shuake-android.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shuake-android
+          path: android-output/
+          if-no-files-found: error
+
+  release:
+    if: github.repository == 'fanhuihenhaochiguguguaiguai-dev/shuake' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: shuake-android
+          path: android-output
+      - name: Publish the verified Android build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="shuake-v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            exit 0
+          fi
+          cd android-output
+          sha256sum --check shuake-android.apk.sha256
+          cat > release-notes.md <<NOTES
+          基于 DeepStudent v$VERSION 的独立 Android 构建。适用于日常学习、练习及复习。使用 Android 调试证书签名。
+
+          上游源码及署名 https://github.com/helixnow/deep-student
+          对应源码 https://github.com/$GH_REPO/tree/$GITHUB_SHA
+          许可证 GNU AGPL-3.0，随附 LICENSE。AI 对话及移动端 OCR 需配置模型服务。
+          NOTES
+          gh release create "$tag" shuake-android.apk shuake-android.apk.sha256 signature.txt android-package.txt LICENSE \
+            --target "$GITHUB_SHA" --title "Shuake Android $VERSION" --notes-file release-notes.md

@@ -31,6 +31,7 @@ concurrency:
 
 jobs:
   gates:
+    if: github.repository == 'helixnow/deep-student'
     name: Host typecheck / tests / contracts / boundaries
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -59,6 +60,7 @@ jobs:
         run: node scripts/arch/boundaries.mjs --check
 
   host-electron:
+    if: github.repository == 'helixnow/deep-student'
     name: Host tests in Electron's Node (native modules, Electron ABI)
     runs-on: ubuntu-22.04
     timeout-minutes: 60
